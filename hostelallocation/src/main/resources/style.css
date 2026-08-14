@@ -1,0 +1,228 @@
+/* --- DEFAULT DARK MODE VARIABLES --- */
+.root {
+  -fx-bg-color: #121212;
+  -fx-secondary-bg: #1e1e1e;
+  -fx-font-color: #ffffff;
+  -fx-muted-color: #aaaaaa;
+  -fx-border-color-custom: #333333;
+  -fx-button-color: #0078d7;
+
+  -fx-font-smoothing-type: lcd;
+  -fx-background-color: -fx-bg-color;
+  -fx-font-family: "Segoe UI", sans-serif;
+  -fx-text-fill: -fx-font-color;
+}
+
+/* --- LIGHT MODE OVERRIDES --- */
+.light-theme {
+  -fx-bg-color: #f3f4f6;
+  -fx-secondary-bg: #ffffff;
+  -fx-font-color: #111827;
+  -fx-muted-color: #6b7280;
+  -fx-border-color-custom: #d1d5db;
+}
+
+/* --- GLOBAL COMPONENT STYLES --- */
+.label {
+  -fx-text-fill: -fx-font-color;
+}
+
+.button {
+  -fx-background-color: transparent;
+  -fx-text-fill: -fx-font-color;
+  -fx-font-size: 14px;
+  -fx-font-weight: bold;
+  -fx-cursor: hand;
+  -fx-background-radius: 8px;
+}
+
+.button.accent-button,
+.accent-button {
+  -fx-background-color: -fx-button-color;
+  -fx-text-fill: #ffffff;
+}
+.button.accent-button:hover,
+.accent-button:hover {
+  -fx-background-color: derive(-fx-button-color, -20%);
+}
+
+.text-input,
+.password-field,
+.combo-box {
+  -fx-background-color: -fx-secondary-bg;
+  -fx-text-fill: -fx-font-color;
+  -fx-prompt-text-fill: -fx-muted-color;
+  -fx-border-color: -fx-border-color-custom;
+  -fx-border-radius: 6px;
+  -fx-background-radius: 6px;
+  -fx-padding: 8px 12px;
+}
+
+.text-input:focused,
+.password-field:focused,
+.combo-box:focused {
+  -fx-border-color: -fx-button-color;
+}
+
+/* DROPDOWN FIXES */
+.combo-box .list-cell {
+  -fx-text-fill: -fx-font-color;
+  -fx-background-color: -fx-secondary-bg;
+}
+.combo-box-popup .list-view {
+  -fx-background-color: -fx-secondary-bg;
+  -fx-border-color: -fx-border-color-custom;
+}
+.combo-box .list-cell:hover {
+  -fx-background-color: -fx-button-color;
+  -fx-text-fill: #ffffff;
+}
+
+/* TABLE FIXES */
+.table-view,
+.table-view .viewport {
+  -fx-background-color: -fx-bg-color;
+}
+.table-view .column-header-background,
+.table-view .column-header,
+.table-view .filler {
+  -fx-background-color: -fx-secondary-bg;
+  -fx-text-fill: -fx-font-color;
+}
+.table-row-cell {
+  -fx-background-color: -fx-bg-color;
+  -fx-text-fill: -fx-font-color;
+  -fx-border-color: transparent transparent -fx-border-color-custom transparent;
+}
+.table-row-cell:odd {
+  -fx-background-color: -fx-secondary-bg;
+}
+.table-row-cell:hover {
+  -fx-background-color: derive(-fx-secondary-bg, 10%);
+}
+.table-row-cell:empty {
+  -fx-background-color: transparent;
+  -fx-border-color: transparent;
+}
+.table-view .table-cell {
+  -fx-text-fill: -fx-font-color !important;
+}
+
+/* TAB FIXES */
+.tab-pane .tab-header-area .tab-header-background {
+  -fx-background-color: transparent;
+}
+.tab-pane .tab {
+  -fx-background-color: -fx-secondary-bg;
+  -fx-border-color: -fx-border-color-custom;
+  -fx-border-width: 1 1 0 1;
+  -fx-background-radius: 8px 8px 0 0;
+}
+.tab-pane .tab:selected {
+  -fx-background-color: -fx-button-color;
+  -fx-border-color: -fx-button-color;
+}
+.tab .tab-label {
+  -fx-text-fill: -fx-font-color;
+  -fx-font-weight: bold;
+}
+.tab:selected .tab-label {
+  -fx-text-fill: #ffffff;
+}
+/* --- LIST VIEW (SMART ALLOCATION LOGS) STYLING --- */
+.list-view {
+  -fx-background-color: -fx-bg-color;
+  -fx-border-color: -fx-border-color-custom;
+  -fx-border-radius: 6px;
+  -fx-background-radius: 6px;
+}
+.list-view .list-cell {
+  -fx-background-color: -fx-bg-color;
+  -fx-text-fill: -fx-font-color;
+  -fx-padding: 8px 12px;
+}
+.list-view .list-cell:odd {
+  -fx-background-color: -fx-secondary-bg;
+}
+.list-view .list-cell:empty {
+  -fx-background-color: transparent;
+}
+.list-view .list-cell:hover {
+  -fx-background-color: derive(-fx-secondary-bg, 10%);
+}
+/* --- PIE CHART DARK MODE FIXES --- */
+.chart-pie-label {
+  -fx-fill: -fx-font-color;
+}
+.chart-legend {
+  -fx-background-color: transparent;
+}
+.chart-legend-item {
+  -fx-text-fill: -fx-font-color;
+}
+/* Style the ScrollPane for the To-Do list so it's invisible */
+.scroll-pane > .viewport {
+  -fx-background-color: transparent;
+}
+/* --- LINE CHART DARK MODE STYLING --- */
+.chart-plot-background {
+  -fx-background-color: transparent;
+}
+.chart-vertical-grid-lines {
+  -fx-stroke: #404040;
+}
+.chart-horizontal-grid-lines {
+  -fx-stroke: #404040;
+}
+.axis {
+  -fx-tick-label-fill: -fx-font-color;
+}
+.axis-label {
+  -fx-text-fill: -fx-font-color;
+}
+/* --- SCROLLBAR DARK THEME FIX --- */
+.scroll-bar {
+  -fx-background-color: transparent;
+}
+.scroll-bar .track {
+  -fx-background-color: rgba(255, 255, 255, 0.05);
+  -fx-border-color: transparent;
+  -fx-background-radius: 4px;
+}
+.scroll-bar .thumb {
+  -fx-background-color: #555555;
+  -fx-background-radius: 4px;
+}
+.scroll-bar .thumb:hover {
+  -fx-background-color: #777777;
+}
+.scroll-bar .increment-button,
+.scroll-bar .decrement-button {
+  -fx-background-color: transparent;
+  -fx-padding: 0;
+}
+.scroll-bar .increment-arrow,
+.scroll-bar .decrement-arrow {
+  -fx-shape: " "; /* Hides the ugly native arrows */
+}
+/* Removes the weird white border around the main ScrollPane */
+.scroll-pane {
+  -fx-background-insets: 0;
+  -fx-padding: 0;
+}
+.scroll-pane:focused {
+  -fx-background-insets: 0;
+}
+/* --- TEXT AREA DARK MODE FIX --- */
+.text-area {
+  -fx-background-color: -fx-secondary-bg;
+  -fx-text-fill: -fx-font-color;
+  -fx-border-color: -fx-border-color-custom;
+  -fx-border-radius: 4px;
+}
+.text-area .content {
+  -fx-background-color: -fx-secondary-bg;
+}
+.text-area:focused {
+  -fx-border-color: -fx-button-color;
+}
