@@ -1,53 +1,65 @@
 package com.mahedi;
 
+import java.util.List;
 import javafx.collections.ObservableList;
-import javafx.geometry.Insets;
+import javafx.collections.transformation.FilteredList;
+import javafx.collections.transformation.SortedList;
+import javafx.geometry.Pos;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
-import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
-import javafx.scene.control.cell.PropertyValueFactory;
+import javafx.scene.control.TextField;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
 public class AllocationReportView {
 
     public static VBox getView() {
-        VBox layout = new VBox(20);
-        layout.setPadding(new Insets(30));
-        layout.setStyle("-fx-background-color: transparent;");
+        VBox layout = Ui.page();
 
-        Label title = new Label("Final Allocation Master List");
-        title.setStyle("-fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: -fx-font-color;");
+        VBox title = Ui.header("Allocations", "Every student who has a room, with their hall and move-in date.");
 
-        TableView<AllocationRecord> table = new TableView<>();
-        table.setPlaceholder(new Label("No allocations have been made yet."));
-        
         ObservableList<AllocationRecord> records = Database.getAllocatedRecords();
-        table.setItems(records);
+        FilteredList<AllocationRecord> filtered = new FilteredList<>(records, r -> true);
+        SortedList<AllocationRecord> sorted = new SortedList<>(filtered);
 
-        TableColumn<AllocationRecord, String> nameCol = new TableColumn<>("Student Name");
-        nameCol.setCellValueFactory(new PropertyValueFactory<>("studentName"));
-        nameCol.setPrefWidth(180);
+        TableView<AllocationRecord> table = new TableView<>(sorted);
+        sorted.comparatorProperty().bind(table.comparatorProperty()); // click a header to sort
+        table.setPlaceholder(new Label("No allocations match."));
+        VBox.setVgrow(table, Priority.ALWAYS);
+        Ui.fitColumns(table);
 
-        TableColumn<AllocationRecord, String> idCol = new TableColumn<>("Student ID");
-        idCol.setCellValueFactory(new PropertyValueFactory<>("studentId"));
-        idCol.setPrefWidth(150);
+        table.getColumns().addAll(List.of(
+            Ui.<AllocationRecord, String>column("Student Name", "studentName", 180),
+            Ui.<AllocationRecord, String>column("Student ID", "studentId", 130),
+            Ui.<AllocationRecord, String>column("Gender", "gender", 90),
+            Ui.<AllocationRecord, String>column("Assigned Hall", "hallName", 260),
+            Ui.<AllocationRecord, String>column("Assigned Room", "roomNumber", 120),
+            Ui.<AllocationRecord, String>column("Move-in Date", "allocationDate", 120)));
 
-        TableColumn<AllocationRecord, String> genderCol = new TableColumn<>("Gender");
-        genderCol.setCellValueFactory(new PropertyValueFactory<>("gender"));
-        genderCol.setPrefWidth(120);
+        TextField search = Ui.searchField("Search by name, ID or room");
+        ComboBox<String> hallFilter = new ComboBox<>();
+        hallFilter.getItems().add("All halls");
+        hallFilter.getItems().addAll(RoomView.ALL_HALLS);
+        hallFilter.setValue("All halls");
+        Label countLabel = Ui.subtitle("");
 
-        // THE FIX: Now calls "hallName" to match our updated database strings!
-        TableColumn<AllocationRecord, String> hallCol = new TableColumn<>("Assigned Hall");
-        hallCol.setCellValueFactory(new PropertyValueFactory<>("hallName"));
-        hallCol.setPrefWidth(250);
+        Runnable applyFilter = () -> {
+            String q = search.getText() == null ? "" : search.getText().trim().toLowerCase();
+            String hall = hallFilter.getValue();
+            filtered.setPredicate(r -> ("All halls".equals(hall) || r.getHallName().equals(hall))
+                && (q.isEmpty() || Ui.containsIgnoreCase(r.getStudentName(), q) || Ui.containsIgnoreCase(r.getStudentId(), q) || Ui.containsIgnoreCase(r.getRoomNumber(), q)));
+            countLabel.setText(filtered.size() + " of " + records.size() + " housed students");
+        };
+        search.textProperty().addListener((o, a, b) -> applyFilter.run());
+        hallFilter.setOnAction(e -> applyFilter.run());
+        applyFilter.run();
 
-        TableColumn<AllocationRecord, String> roomCol = new TableColumn<>("Assigned Room");
-        roomCol.setCellValueFactory(new PropertyValueFactory<>("roomNumber"));
-        roomCol.setPrefWidth(150);
+        HBox toolbar = new HBox(12, search, hallFilter, countLabel);
+        toolbar.setAlignment(Pos.CENTER_LEFT);
 
-        table.getColumns().addAll(nameCol, idCol, genderCol, hallCol, roomCol);
-
-        layout.getChildren().addAll(title, table);
+        layout.getChildren().addAll(title, toolbar, table);
         return layout;
     }
 }

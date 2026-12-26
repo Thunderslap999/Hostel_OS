@@ -1,169 +1,102 @@
 package com.mahedi;
 
+import java.util.function.Consumer;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.*;
-import javafx.scene.layout.VBox;
-import javafx.stage.Stage;
+import javafx.scene.layout.*;
 
 public class LoginView {
 
-    public static VBox getView(Stage stage, Runnable onLoginSuccess) {
-        VBox layout = new VBox(12);
-        layout.setAlignment(Pos.CENTER);
-        layout.setPadding(new Insets(30));
-        layout.setStyle("-fx-background-color: #0f172a;");
+    private static final int MAX_ATTEMPTS = 5;
+    private static final long LOCKOUT_MS = 30_000;
+    private static int failedAttempts = 0;
+    private static long lockedUntil = 0;
 
-        Label title = new Label("Central Office Portal");
-        title.setStyle("-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #f8fafc;");
-
-        Label subtitle = new Label("Hostel Allocation & Management System");
-        subtitle.setStyle("-fx-text-fill: #94a3b8; -fx-font-size: 13px;");
-
-        // Input Fields
-        TextField nameInput = new TextField();
-        nameInput.setPromptText("Full Name");
-        nameInput.setMaxWidth(300);
-
-        TextField phoneInput = new TextField();
-        phoneInput.setPromptText("Phone Number");
-        phoneInput.setMaxWidth(300);
-
+    public static Region getView(Consumer<User> onLoginSuccess) {
         TextField userInput = new TextField();
-        userInput.setPromptText("Username");
-        userInput.setMaxWidth(300);
-
         PasswordField passInput = new PasswordField();
-        passInput.setPromptText("Password");
-        passInput.setMaxWidth(300);
 
-        PasswordField confirmPassInput = new PasswordField();
-        confirmPassInput.setPromptText("Confirm Password");
-        confirmPassInput.setMaxWidth(300);
+        Button btnLogin = Ui.button("Secure Login", "accent-button");
+        btnLogin.setMaxWidth(Double.MAX_VALUE);
+        btnLogin.setDefaultButton(true); // Enter key logs in
 
-        // Hide registration fields by default
-        nameInput.setVisible(false);
-        nameInput.setManaged(false);
-        phoneInput.setVisible(false);
-        phoneInput.setManaged(false);
-        confirmPassInput.setVisible(false);
-        confirmPassInput.setManaged(false);
+        Label messageLabel = Ui.statusLabel();
 
-        Button btnAction = new Button("Secure Login");
-        btnAction.getStyleClass().add("accent-button");
-        btnAction.setPrefWidth(300);
+        // Only shown while the seeded account still has its factory password
+        Admin def = Database.findAdmin(Database.DEFAULT_ADMIN_USER);
+        boolean firstRun = def != null && def.authenticate(Database.DEFAULT_ADMIN_USER, Database.DEFAULT_ADMIN_PASS);
+        Label note = Ui.subtitle(firstRun
+            ? "First run? Sign in with admin / 1234, then change the password in Settings."
+            : "Need an account? An existing admin can create one in Settings, under Admin Accounts.");
+        note.getStyleClass().add("small");
 
-        Button btnToggle = new Button("Don't have an account? Register Admin");
-        btnToggle.setStyle("-fx-background-color: transparent; -fx-text-fill: #38bdf8; -fx-cursor: hand;");
+        // Makes it obvious which data is open when there is more than one hostel.db
+        Label dbLabel = Ui.subtitle("Database: " + Database.getFilePath());
+        dbLabel.getStyleClass().add("small");
 
-        Label messageLabel = new Label();
-        messageLabel.setStyle("-fx-text-fill: #ef4444;");
+        BrandMark mark = new BrandMark(62);
+        VBox form = new VBox(16, mark, Ui.header("Welcome back", "Sign in to the central office portal."),
+            Ui.field("Username", userInput), Ui.field("Password", passInput), btnLogin, messageLabel, note, dbLabel);
+        form.getStyleClass().add("login-form");
+        form.setMinWidth(430);
+        form.setPrefWidth(430);
+        Motion.stagger(form.getChildren().subList(1, form.getChildren().size()), 250, 70);
+        mark.bloom();
 
-        final boolean[] isRegistering = {false};
-
-        // Toggle view mode between Login and Registration
-        btnToggle.setOnAction(e -> {
-            isRegistering[0] = !isRegistering[0];
-            if (isRegistering[0]) {
-                title.setText("Create Admin Account");
-                btnAction.setText("Register Account");
-                btnToggle.setText("Already have an account? Login");
-                messageLabel.setText("");
-                
-                nameInput.setVisible(true);
-                nameInput.setManaged(true);
-                phoneInput.setVisible(true);
-                phoneInput.setManaged(true);
-                confirmPassInput.setVisible(true);
-                confirmPassInput.setManaged(true);
-            } else {
-                title.setText("Central Office Portal");
-                btnAction.setText("Secure Login");
-                btnToggle.setText("Don't have an account? Register Admin");
-                messageLabel.setText("");
-                
-                nameInput.setVisible(false);
-                nameInput.setManaged(false);
-                phoneInput.setVisible(false);
-                phoneInput.setManaged(false);
-                confirmPassInput.setVisible(false);
-                confirmPassInput.setManaged(false);
-            }
-        });
-
-        // Form submission action handler
-        btnAction.setOnAction(e -> {
+        btnLogin.setOnAction(e -> {
             String u = userInput.getText().trim();
             String p = passInput.getText();
 
-            if (isRegistering[0]) {
-                String fullName = nameInput.getText().trim();
-                String phone = phoneInput.getText().trim();
-                String cp = confirmPassInput.getText();
+            long now = System.currentTimeMillis();
+            if (now < lockedUntil) {
+                refuse(form, messageLabel, "Too many failed attempts. Try again in " + ((lockedUntil - now) / 1000 + 1) + " s.");
+                return;
+            }
+            if (u.isEmpty() || p.isEmpty()) {
+                refuse(form, messageLabel, "Enter your username and password.");
+                return;
+            }
 
-                // Validation checks
-                if (fullName.isEmpty() || phone.isEmpty() || u.isEmpty() || p.isEmpty() || cp.isEmpty()) {
-                    messageLabel.setStyle("-fx-text-fill: #ef4444;");
-                    messageLabel.setText("Please fill in all fields.");
-                    return;
-                }
-
-                // Verify passwords match twice
-                if (!p.equals(cp)) {
-                    messageLabel.setStyle("-fx-text-fill: #ef4444;");
-                    messageLabel.setText("Passwords do not match!");
-                    return;
-                }
-
-                boolean success = Database.registerAdmin(fullName, phone, u, p);
-                if (success) {
-                    messageLabel.setStyle("-fx-text-fill: #22c55e;");
-                    messageLabel.setText("Account created successfully! Please login.");
-                    
-                    // Reset back to login mode smoothly
-                    isRegistering[0] = false;
-                    title.setText("Central Office Portal");
-                    btnAction.setText("Secure Login");
-                    btnToggle.setText("Don't have an account? Register Admin");
-                    nameInput.clear();
-                    phoneInput.clear();
-                    userInput.clear();
-                    passInput.clear();
-                    confirmPassInput.clear();
-                    
-                    nameInput.setVisible(false);
-                    nameInput.setManaged(false);
-                    phoneInput.setVisible(false);
-                    phoneInput.setManaged(false);
-                    confirmPassInput.setVisible(false);
-                    confirmPassInput.setManaged(false);
-                } else {
-                    messageLabel.setStyle("-fx-text-fill: #ef4444;");
-                    messageLabel.setText("Username already taken!");
-                }
+            User user = Database.login(u, p);
+            if (user != null) {
+                failedAttempts = 0;
+                messageLabel.setText("");
+                onLoginSuccess.accept(user);
             } else {
-                if (u.isEmpty() || p.isEmpty()) {
-                    messageLabel.setStyle("-fx-text-fill: #ef4444;");
-                    messageLabel.setText("Please fill in all fields.");
-                    return;
-                }
-
-                if (Database.verifyAdmin(u, p)) {
-                    messageLabel.setText("");
-                    App.loggedInUser = u; // <--- Tracks the user!
-                    onLoginSuccess.run();
+                failedAttempts++;
+                passInput.clear();
+                if (failedAttempts >= MAX_ATTEMPTS) {
+                    failedAttempts = 0;
+                    lockedUntil = now + LOCKOUT_MS;
+                    refuse(form, messageLabel, "Too many failed attempts. Login locked for 30 seconds.");
                 } else {
-                    messageLabel.setStyle("-fx-text-fill: #ef4444;");
-                    messageLabel.setText("Invalid username or password!");
+                    refuse(form, messageLabel, "Wrong username or password. " + (MAX_ATTEMPTS - failedAttempts) + " attempts left.");
                 }
             }
         });
 
-        layout.getChildren().addAll(
-            title, subtitle, new VBox(), 
-            nameInput, phoneInput, userInput, passInput, confirmPassInput, 
-            btnAction, btnToggle, messageLabel
-        );
+        HBox layout = new HBox(buildPhotoSide(), form);
         return layout;
+    }
+
+    // Campus photos with the headline over them
+    private static PhotoPanel buildPhotoSide() {
+        Label caption = new Label("Hostel allocation for Daffodil International University");
+        caption.getStyleClass().add("login-caption");
+        VBox text = new VBox(8, Motion.words("Every student, a place to call home.", "login-headline", 500), caption);
+        text.setAlignment(Pos.BOTTOM_LEFT);
+        text.setPadding(new Insets(0, 40, 40, 40));
+        Motion.fadeUp(caption, 1100);
+
+        PhotoPanel side = new PhotoPanel(text, "yksg2.jpg", "yksg1.jpg", "rasg1.jpg", "yksg3.jpg");
+        side.setMinWidth(0);
+        HBox.setHgrow(side, Priority.ALWAYS);
+        return side;
+    }
+
+    private static void refuse(Region form, Label messageLabel, String message) {
+        Ui.error(messageLabel, message);
+        Motion.shake(form);
     }
 }

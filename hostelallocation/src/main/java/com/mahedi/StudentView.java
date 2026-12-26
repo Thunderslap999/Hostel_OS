@@ -1,48 +1,43 @@
 package com.mahedi;
 
+import java.util.HashMap;
+import java.util.Map;
+import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.ObservableList;
-import javafx.geometry.Insets;
+import javafx.collections.transformation.FilteredList;
+import javafx.collections.transformation.SortedList;
+import javafx.geometry.Pos;
 import javafx.scene.control.*;
-import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
 public class StudentView {
 
     public static VBox getView() {
-        VBox layout = new VBox(20);
-        layout.setPadding(new Insets(30));
-        layout.setStyle("-fx-background-color: transparent;");
+        VBox layout = Ui.page();
 
-        Label title = new Label("Student Registration & Management");
-        title.setStyle("-fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: -fx-font-color;");
+        VBox title = Ui.header("Students", "Register students and see who has a room. Click a column header to sort.");
 
-        HBox row1 = new HBox(15);
         TextField idInput = new TextField();
-        idInput.setPromptText("Student ID (e.g. 251-15-577)");
-        idInput.setPrefWidth(220);
+        idInput.setPromptText("251-15-577");
 
         TextField nameInput = new TextField();
-        nameInput.setPromptText("Full Name");
-        nameInput.setPrefWidth(220);
+        nameInput.setPromptText("Md Rahim Uddin");
 
         ComboBox<String> genderCombo = new ComboBox<>();
         genderCombo.getItems().addAll("Male", "Female");
-        genderCombo.setPromptText("Gender");
+        genderCombo.setPromptText("Select");
 
-        row1.getChildren().addAll(idInput, nameInput, genderCombo);
-
-        HBox row2 = new HBox(15);
-        
         ComboBox<String> semesterCombo = new ComboBox<>();
         semesterCombo.getItems().addAll("Bi-Semester", "Tri-Semester");
-        semesterCombo.setPromptText("Semester Type");
+        semesterCombo.setPromptText("Select");
 
         ComboBox<String> courseCombo = new ComboBox<>();
-        courseCombo.setPromptText("Department / Course");
-        courseCombo.setPrefWidth(220);
+        courseCombo.setPromptText("Pick semester first");
 
-        // DAFFODIL DEPARTMENT MAPPING
+        // DAFFODIL DEPARTMENT MAPPING: the semester system decides which departments apply
         semesterCombo.setOnAction(e -> {
             courseCombo.getItems().clear();
             if ("Bi-Semester".equals(semesterCombo.getValue())) {
@@ -53,108 +48,132 @@ public class StudentView {
         });
 
         TextField creditsInput = new TextField();
-        creditsInput.setPromptText("Credits Completed");
-        creditsInput.setPrefWidth(160);
+        creditsInput.setPromptText("0");
 
-        row2.getChildren().addAll(semesterCombo, courseCombo, creditsInput);
+        Button btnAdd = Ui.button("Register Student", "accent-button");
 
-        Button btnAdd = new Button("Register Student");
-        btnAdd.getStyleClass().add("accent-button");
+        HBox row1 = new HBox(16, Ui.field("Student ID", idInput), Ui.field("Full name", nameInput), Ui.field("Gender", genderCombo));
+        HBox row2 = new HBox(16, Ui.field("Semester type", semesterCombo), Ui.field("Department", courseCombo), Ui.field("Credits completed", creditsInput), btnAdd);
+        row2.setAlignment(Pos.BOTTOM_LEFT);
+        for (HBox row : java.util.List.of(row1, row2))
+            for (javafx.scene.Node n : row.getChildren()) if (n instanceof VBox field) field.setPrefWidth(200); // equal shares
+        VBox form = Ui.card(12);
+        form.getChildren().addAll(row1, row2);
 
-        Label messageLabel = new Label();
-        messageLabel.setStyle("-fx-font-weight: bold;");
+        Label messageLabel = Ui.statusLabel();
 
-        // --- DATA TABLE ---
-        TableView<Student> table = new TableView<>();
-        table.setPlaceholder(new Label("No students registered yet."));
-        
-        // Pulls students directly using your Database.getStudents() method
+        // --- DATA TABLE with live search ---
         ObservableList<Student> studentList = Database.getStudents();
-        table.setItems(studentList);
-        
-        TableColumn<Student, String> idCol = new TableColumn<>("Student ID");
-        idCol.setCellValueFactory(new PropertyValueFactory<>("studentId"));
-        idCol.setPrefWidth(120);
+        FilteredList<Student> filtered = new FilteredList<>(studentList, s -> true);
+        Map<String, String> rooms = new HashMap<>(Database.getStudentRoomMap());
 
-        TableColumn<Student, String> nameCol = new TableColumn<>("Name");
-        nameCol.setCellValueFactory(new PropertyValueFactory<>("name"));
-        nameCol.setPrefWidth(180);
+        SortedList<Student> sorted = new SortedList<>(filtered);
+        TableView<Student> table = new TableView<>(sorted);
+        sorted.comparatorProperty().bind(table.comparatorProperty()); // click a header to sort
+        table.setPlaceholder(new Label("No students match."));
+        VBox.setVgrow(table, Priority.ALWAYS);
+        Ui.fitColumns(table);
 
-        TableColumn<Student, String> deptCol = new TableColumn<>("Department");
-        deptCol.setCellValueFactory(new PropertyValueFactory<>("department"));
-        deptCol.setPrefWidth(120);
+        TableColumn<Student, String> roomCol = new TableColumn<>("Room");
+        roomCol.setCellValueFactory(c -> new SimpleStringProperty(rooms.getOrDefault(c.getValue().getStudentId(), "Waiting")));
+        roomCol.setPrefWidth(100);
+        Ui.showAsTag(roomCol, room -> room.equals("Waiting") ? Ui.WARNING : Ui.SUCCESS);
 
-        TableColumn<Student, String> genderCol = new TableColumn<>("Gender");
-        genderCol.setCellValueFactory(new PropertyValueFactory<>("gender"));
-        
-        TableColumn<Student, Integer> creditsCol = new TableColumn<>("Credits");
-        creditsCol.setCellValueFactory(new PropertyValueFactory<>("completedCredits"));
-        
-        TableColumn<Student, String> semCol = new TableColumn<>("Semester");
-        semCol.setCellValueFactory(new PropertyValueFactory<>("semesterType"));
+        table.getColumns().addAll(java.util.List.of(
+            Ui.<Student, String>column("Student ID", "studentId", 110),
+            Ui.<Student, String>column("Name", "name", 150),
+            Ui.<Student, String>column("Department", "department", 120),
+            Ui.<Student, String>column("Gender", "gender", 90),
+            Ui.<Student, Integer>column("Credits", "completedCredits", 90),
+            Ui.<Student, String>column("Semester", "semesterType", 125),
+            roomCol));
 
-        table.getColumns().addAll(idCol, nameCol, deptCol, genderCol, creditsCol, semCol);
+        TextField search = Ui.searchField("Search by ID, name or department");
+        ComboBox<String> show = new ComboBox<>();
+        show.getItems().addAll("All students", "Housed", "Waiting for a room");
+        show.setValue("All students");
+        Label countLabel = Ui.subtitle("");
+
+        Runnable applyFilter = () -> {
+            String q = search.getText() == null ? "" : search.getText().trim().toLowerCase();
+            String mode = show.getValue();
+            filtered.setPredicate(s -> {
+                boolean housed = rooms.containsKey(s.getStudentId());
+                if ("Housed".equals(mode) && !housed) return false;
+                if ("Waiting for a room".equals(mode) && housed) return false;
+                return q.isEmpty() || Ui.containsIgnoreCase(s.getStudentId(), q) || Ui.containsIgnoreCase(s.getName(), q) || Ui.containsIgnoreCase(s.getDepartment(), q);
+            });
+            countLabel.setText("Showing " + filtered.size() + " of " + studentList.size() + " students");
+        };
+        search.textProperty().addListener((o, a, b) -> applyFilter.run());
+        show.setOnAction(e -> applyFilter.run());
+        applyFilter.run();
+
+        Runnable reload = () -> {
+            rooms.clear();
+            rooms.putAll(Database.getStudentRoomMap());
+            studentList.setAll(Database.getStudents());
+            applyFilter.run();
+        };
+
+        Button btnDelete = Ui.button("Delete Selected", "danger-ghost");
+        btnDelete.disableProperty().bind(table.getSelectionModel().selectedItemProperty().isNull());
+        btnDelete.setOnAction(e -> {
+            Student s = table.getSelectionModel().getSelectedItem();
+            if (s == null) return;
+            if (!Ui.confirm(table, "Delete " + s.getName() + "?", "This removes the registration of " + s.getStudentId() + ". Students who have a room must use Student Checkout instead.")) return;
+            if (Ui.showResult(messageLabel, Database.deleteStudent(s.getStudentId()))) reload.run();
+        });
+
+        Region grow = new Region();
+        HBox.setHgrow(grow, Priority.ALWAYS);
+        HBox toolbar = new HBox(12, search, show, countLabel, grow, btnDelete);
+        toolbar.setAlignment(Pos.CENTER_LEFT);
 
         // --- VALIDATION & INSERTION LOGIC ---
         btnAdd.setOnAction(e -> {
             String id = idInput.getText().trim();
-            String name = nameInput.getText().trim();
+            String name = nameInput.getText().trim().replaceAll("\\s+", " ");
             String gender = genderCombo.getValue();
             String semester = semesterCombo.getValue();
             String course = courseCombo.getValue();
             String creditsStr = creditsInput.getText().trim();
 
             if (id.isEmpty() || name.isEmpty() || gender == null || semester == null || course == null || creditsStr.isEmpty()) {
-                messageLabel.setText("Error: Please fill in all fields.");
-                messageLabel.setStyle("-fx-text-fill: #ef4444;");
+                Ui.error(messageLabel, "Error: Please fill in all fields.");
+                return;
+            }
+            if (!Validator.isValidStudentId(id)) {
+                Ui.error(messageLabel, "Error: ID must look like 251-15-577 (3 digits - 2 digits - 3 to 5 digits).");
+                return;
+            }
+            if (!Validator.isValidName(name)) {
+                Ui.error(messageLabel, "Error: Name may contain only letters, spaces, dots, hyphens and apostrophes.");
+                return;
+            }
+            int credits = Validator.parseCredits(creditsStr);
+            if (credits < 0) {
+                Ui.error(messageLabel, "Error: Credits must be a whole number between 0 and " + Validator.MAX_CREDITS + ".");
                 return;
             }
 
-            if (!id.matches("^\\d{3}-\\d{2}-\\d{3}$")) {
-                messageLabel.setText("Error: ID must match format 251-15-577");
-                messageLabel.setStyle("-fx-text-fill: #ef4444;");
+            if (!Database.insertStudent(new Student(id, name, course, gender, credits, semester))) {
+                Ui.error(messageLabel, "Error: A student with ID " + id + " is already registered.");
                 return;
             }
+            reload.run();
+            Ui.success(messageLabel, "Success: " + name + " registered. Run Smart Allocation to give them a room.");
 
-            if (!name.matches("^[A-Za-z\\s]+$")) {
-                messageLabel.setText("Error: Name can only contain letters (no numbers).");
-                messageLabel.setStyle("-fx-text-fill: #ef4444;");
-                return;
-            }
-
-            int credits = 0;
-            try {
-                credits = Integer.parseInt(creditsStr);
-                if (credits < 0 || credits > 200) {
-                    messageLabel.setText("Error: Credits must be between 0 and 200.");
-                    messageLabel.setStyle("-fx-text-fill: #ef4444;");
-                    return;
-                }
-            } catch (NumberFormatException ex) {
-                messageLabel.setText("Error: Credits must be a valid number.");
-                messageLabel.setStyle("-fx-text-fill: #ef4444;");
-                return;
-            }
-
-            // Uses your Database.insertStudent method directly!
-            Student newStudent = new Student(id, name, course, gender, credits, semester);
-            Database.insertStudent(newStudent);
-            
-            // Refresh table view immediately
-            studentList.setAll(Database.getStudents());
-            
-            messageLabel.setText("Success: Student Registered and Saved!");
-            messageLabel.setStyle("-fx-text-fill: #22c55e;");
-            
             idInput.clear();
             nameInput.clear();
             creditsInput.clear();
             genderCombo.setValue(null);
             semesterCombo.setValue(null);
-            courseCombo.setValue(null);
+            courseCombo.getItems().clear();
+            idInput.requestFocus();
         });
 
-        layout.getChildren().addAll(title, row1, row2, btnAdd, messageLabel, table);
+        layout.getChildren().addAll(title, form, messageLabel, toolbar, table);
         return layout;
     }
 }

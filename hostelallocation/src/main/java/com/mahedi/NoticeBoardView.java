@@ -1,85 +1,130 @@
 package com.mahedi;
 
-import javafx.geometry.Insets;
-import javafx.scene.control.*;
-import javafx.scene.layout.*;
 import java.util.List;
+import java.util.Map;
+import javafx.geometry.Pos;
+import javafx.scene.control.*;
+import javafx.scene.input.Clipboard;
+import javafx.scene.input.ClipboardContent;
+import javafx.scene.layout.*;
 
 public class NoticeBoardView {
+    private static final int MAX_TITLE = 80;
+    private static final int MAX_MESSAGE = 1000;
+    private static final Map<String, String> TAG_COLORS = Map.of(
+        "Urgent", Ui.ERROR, "Event", Ui.SUCCESS, "Maintenance", Ui.WARNING, "General", Ui.INFO);
+
     public static VBox getView() {
-        VBox layout = new VBox(20);
-        layout.setPadding(new Insets(30));
-        layout.setStyle("-fx-background-color: transparent;");
+        VBox layout = Ui.page();
 
-        Label title = new Label("Notice Board & Broadcast Feed");
-        title.setStyle("-fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: -fx-font-color;");
+        VBox title = Ui.header("Notice Board", "Write an announcement on the left. The newest notices appear first.");
 
-        HBox splitLayout = new HBox(30);
+        HBox splitLayout = new HBox(24);
+        VBox.setVgrow(splitLayout, Priority.ALWAYS);
 
         // --- LEFT SIDE: FORM ---
-        VBox formArea = new VBox(15);
+        VBox formArea = Ui.card(16);
         formArea.setPrefWidth(350);
-        formArea.setPadding(new Insets(20));
-        formArea.setStyle("-fx-background-color: -fx-secondary-bg; -fx-border-color: -fx-border-color-custom; -fx-border-radius: 8px; -fx-background-radius: 8px;");
+        formArea.setMinWidth(320);
 
-        TextField titleInput = new TextField(); titleInput.setPromptText("Notice Title");
+        TextField titleInput = new TextField(); titleInput.setPromptText("Water supply on Friday");
         ComboBox<String> tagCombo = new ComboBox<>(); tagCombo.getItems().addAll("Urgent", "Event", "Maintenance", "General");
-        tagCombo.setPromptText("Select Tag");
-        TextArea msgInput = new TextArea(); msgInput.setPromptText("Type your announcement here..."); msgInput.setPrefHeight(150);
+        tagCombo.setPromptText("Select a tag");
+        TextArea msgInput = new TextArea(); msgInput.setPromptText("Type your announcement here..."); msgInput.setPrefHeight(150); msgInput.setWrapText(true);
+        Label charCount = Ui.subtitle("0 / " + MAX_MESSAGE);
+        msgInput.textProperty().addListener((o, a, b) -> {
+            if (b.length() > MAX_MESSAGE) msgInput.setText(b.substring(0, MAX_MESSAGE));
+            charCount.setText(msgInput.getText().length() + " / " + MAX_MESSAGE);
+        });
 
-        Button btnPost = new Button("Broadcast Notice");
-        btnPost.getStyleClass().add("accent-button");
+        Button btnPost = Ui.button("Broadcast Notice", "accent-button");
 
-        Label status = new Label();
-        status.setStyle("-fx-font-weight: bold;");
-        formArea.getChildren().addAll(new Label("Create Announcement"), titleInput, tagCombo, msgInput, btnPost, status);
+        Label status = Ui.statusLabel();
+        formArea.getChildren().addAll(Ui.sectionTitle("Create Announcement"), Ui.field("Title", titleInput), Ui.field("Tag", tagCombo), Ui.field("Message", msgInput), charCount, btnPost, status);
 
         // --- RIGHT SIDE: FEED ---
-        VBox feedArea = new VBox(15);
+        VBox feedArea = new VBox(16);
         ScrollPane scroller = new ScrollPane(feedArea);
         scroller.setFitToWidth(true);
-        scroller.setStyle("-fx-background: transparent; -fx-background-color: transparent;");
         HBox.setHgrow(scroller, Priority.ALWAYS);
 
-        Runnable refreshFeed = () -> {
+        Runnable[] refreshFeed = new Runnable[1];
+        refreshFeed[0] = () -> {
             feedArea.getChildren().clear();
-            List<String[]> notices = Database.getNotices();
-            if(notices.isEmpty()) feedArea.getChildren().add(new Label("No announcements posted yet."));
-            for(String[] n : notices) {
-                VBox card = new VBox(8);
-                card.setPadding(new Insets(15));
-                card.setStyle("-fx-background-color: -fx-secondary-bg; -fx-border-color: -fx-border-color-custom; -fx-border-radius: 8px; -fx-background-radius: 8px;");
-                
-                Label badge = new Label(n[1]);
-                badge.setStyle("-fx-background-color: #3b82f6; -fx-text-fill: white; -fx-padding: 3 8; -fx-background-radius: 4px; -fx-font-size: 11px;");
-                if(n[1].equals("Urgent")) badge.setStyle("-fx-background-color: #ef4444; -fx-text-fill: white; -fx-padding: 3 8; -fx-background-radius: 4px; -fx-font-size: 11px;");
-                
-                Label nTitle = new Label(n[0]);
-                nTitle.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: -fx-font-color;");
-                
-                Label nDate = new Label("Posted: " + n[3]);
-                nDate.setStyle("-fx-font-size: 11px; -fx-text-fill: -fx-muted-color;");
+            List<Notice> notices = Database.getNotices();
+            if (notices.isEmpty()) feedArea.getChildren().add(Ui.subtitle("No announcements posted yet."));
+            for (Notice n : notices) {
+                VBox card = Ui.card(8);
 
-                Label nMsg = new Label(n[2]);
+                Label badge = new Label(n.getTag());
+                badge.getStyleClass().add("tag");
+                badge.setStyle("-fx-text-fill: " + TAG_COLORS.getOrDefault(n.getTag(), Ui.INFO) + ";");
+
+                Label nDate = new Label("Posted: " + n.getPostDate());
+                nDate.getStyleClass().addAll("muted", "small");
+
+                Region grow = new Region();
+                HBox.setHgrow(grow, Priority.ALWAYS);
+                Button btnMore = new Button(null, Icons.of("More"));
+                btnMore.getStyleClass().addAll("window-button", "more-button");
+                btnMore.setAccessibleText("Copy or delete this notice");
+                btnMore.setTooltip(new Tooltip("Copy or delete (or drag the card left)"));
+                HBox header = new HBox(8, badge, nDate, grow, btnMore);
+                header.setAlignment(Pos.CENTER_LEFT);
+
+                Label nTitle = new Label(n.getTitle());
+                nTitle.setWrapText(true);
+                nTitle.getStyleClass().add("section-title");
+
+                Label nMsg = new Label(n.getMessage());
                 nMsg.setWrapText(true);
-                nMsg.setStyle("-fx-text-fill: -fx-font-color;");
-                
-                card.getChildren().addAll(new HBox(10, badge, nDate), nTitle, nMsg);
-                feedArea.getChildren().add(card);
+
+                card.getChildren().addAll(header, nTitle, nMsg);
+
+                Button btnCopy = Ui.button("Copy", "ghost-button");
+                Button btnDelete = Ui.button("Delete", "danger-button");
+                SwipeCard swipe = new SwipeCard(card, btnCopy, btnDelete);
+                btnMore.setOnAction(e -> swipe.toggle());
+                btnCopy.setOnAction(e -> {
+                    ClipboardContent text = new ClipboardContent();
+                    text.putString(n.getTitle() + "\n" + n.getMessage());
+                    Clipboard.getSystemClipboard().setContent(text);
+                    swipe.toggle();
+                    App.toast("Notice copied. Paste it into a chat or an email.");
+                });
+                btnDelete.setOnAction(e -> {
+                    if (!Ui.confirm(card, "Delete notice?", "\"" + n.getTitle() + "\" will be removed from the board.")) return;
+                    Database.deleteNotice(n.getId());
+                    Motion.collapse(swipe, feedArea.getSpacing(), () -> {
+                        feedArea.getChildren().remove(swipe);
+                        if (feedArea.getChildren().isEmpty()) refreshFeed[0].run(); // shows the "none yet" text
+                    });
+                });
+                feedArea.getChildren().add(swipe);
             }
+            Motion.stagger(feedArea.getChildren().subList(0, Math.min(6, feedArea.getChildren().size())), 150, 70);
         };
 
         btnPost.setOnAction(e -> {
-            if(titleInput.getText().isEmpty() || tagCombo.getValue() == null || msgInput.getText().isEmpty()){
-                status.setText("Error: Fill all fields."); status.setStyle("-fx-text-fill: #ef4444; -fx-font-weight: bold;"); return;
+            String t = titleInput.getText().trim(), m = msgInput.getText().trim();
+            if (t.isEmpty() || tagCombo.getValue() == null || m.isEmpty()) {
+                Ui.error(status, "Error: Fill all fields.");
+                return;
             }
-            Database.insertNotice(titleInput.getText(), tagCombo.getValue(), msgInput.getText());
+            if (t.length() > MAX_TITLE) {
+                Ui.error(status, "Error: Keep the title under " + MAX_TITLE + " characters.");
+                return;
+            }
+            if (!Database.insertNotice(t, tagCombo.getValue(), m)) {
+                Ui.error(status, "Error: The notice could not be saved.");
+                return;
+            }
             titleInput.clear(); tagCombo.setValue(null); msgInput.clear();
-            status.setText("Notice broadcasted!"); status.setStyle("-fx-text-fill: #22c55e; -fx-font-weight: bold;");
-            refreshFeed.run();
+            Ui.success(status, "Notice posted.");
+            refreshFeed[0].run();
         });
 
-        refreshFeed.run(); 
+        refreshFeed[0].run();
         splitLayout.getChildren().addAll(formArea, scroller);
         layout.getChildren().addAll(title, splitLayout);
         return layout;

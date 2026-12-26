@@ -1,12 +1,15 @@
 package com.mahedi;
 
+// ENCAPSULATION: all state is private and exposed through read-only getters
 public class Student {
-    private String studentId;
-    private String name;
-    private String department;
-    private String gender;
-    private int completedCredits;
-    private String semesterType;
+    public static final int SENIOR_CREDITS = 100;
+
+    private final String studentId;
+    private final String name;
+    private final String department;
+    private final String gender;
+    private final int completedCredits;
+    private final String semesterType;
 
     public Student(String studentId, String name, String department, String gender, int completedCredits, String semesterType) {
         this.studentId = studentId;
@@ -21,10 +24,14 @@ public class Student {
     public String getName() { return name; }
     public String getDepartment() { return department; }
     public String getGender() { return gender; }
-    
-    // Provides both naming conventions to satisfy all classes safely
+
     public int getCompletedCredits() { return completedCredits; }
-    public int getCreditsCompleted() { return completedCredits; } 
 
     public String getSemesterType() { return semesterType; }
+
+    public boolean isMale() { return "Male".equalsIgnoreCase(gender); }
+    public boolean isSenior() { return completedCredits > SENIOR_CREDITS; }
+
+    @Override
+    public String toString() { return name + " (" + studentId + ")"; }
 }

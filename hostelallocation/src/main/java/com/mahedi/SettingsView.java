@@ -1,227 +1,215 @@
 package com.mahedi;
 
-import javafx.geometry.Insets;
-import javafx.geometry.Pos;
+import java.io.File;
+import java.time.LocalDate;
+import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import javafx.scene.paint.Color;
-import javafx.scene.effect.DropShadow;
-import javafx.scene.Node;
+import javafx.stage.FileChooser;
 
 public class SettingsView {
-    
-    public static ComboBox<String> modeDropdown; 
-    private static VBox bigPreview;
 
     public static VBox getView(Scene scene) {
-        VBox layout = new VBox(20);
-        layout.setPadding(new Insets(30));
-        layout.setStyle("-fx-background-color: transparent;");
+        VBox layout = Ui.page();
 
-        Label title = new Label("System Settings");
-        title.setStyle("-fx-font-size: 28px; -fx-font-weight: bold; -fx-text-fill: -fx-font-color;");
+        VBox title = Ui.header("Settings", "Your account, other admins, appearance and backups.");
 
         TabPane tabPane = new TabPane();
         tabPane.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
-        tabPane.setStyle("-fx-background-color: transparent;");
+        VBox.setVgrow(tabPane, Priority.ALWAYS);
 
-        // --- TAB 1: ACCOUNT ---
-        Tab tabAccount = new Tab("Account & Security");
-        VBox accountLayout = new VBox(15);
-        accountLayout.setPadding(new Insets(25));
-        accountLayout.setStyle("-fx-background-color: -fx-secondary-bg; -fx-border-color: -fx-border-color-custom; -fx-border-width: 0 1 1 1; -fx-background-radius: 0 0 8px 8px;");
-        
-        Label accTitle = new Label("Admin Profile: " + App.loggedInUser);
-        accTitle.setStyle("-fx-font-weight: bold; -fx-font-size: 18px; -fx-text-fill: -fx-button-color;");
-        
-        String[] adminDetails = Database.getAdminDetails(App.loggedInUser);
-
-        TextField nameInput = new TextField(adminDetails[0]);
-        nameInput.setPromptText("Full Name");
-        nameInput.setMaxWidth(300);
-
-        TextField phoneInput = new TextField(adminDetails[1]);
-        phoneInput.setPromptText("Phone Number");
-        phoneInput.setMaxWidth(300);
-        
-        PasswordField newPass = new PasswordField();
-        newPass.setPromptText("New Password (Leave blank to keep current)");
-        newPass.setMaxWidth(300);
-        
-        Button btnSaveAcc = new Button("Update Profile");
-        btnSaveAcc.getStyleClass().add("accent-button");
-        
-        Label accMessage = new Label();
-        btnSaveAcc.setOnAction(e -> {
-            String pass = newPass.getText().isEmpty() ? "1234" : newPass.getText();
-            if(Database.updateAdmin(App.loggedInUser, nameInput.getText(), phoneInput.getText(), pass)) {
-                accMessage.setText("Profile updated successfully!");
-                accMessage.setStyle("-fx-text-fill: #22c55e;");
-            } else {
-                accMessage.setText("Failed to update profile.");
-                accMessage.setStyle("-fx-text-fill: #ef4444;");
-            }
-        });
-        
-        accountLayout.getChildren().addAll(accTitle, new Label("Full Name"), nameInput, new Label("Phone"), phoneInput, new Label("Security"), newPass, btnSaveAcc, accMessage);
-        tabAccount.setContent(accountLayout);
-
-        // --- TAB 2: PERSONALIZATION ---
-        Tab tabPersonalization = new Tab("Personalization");
-        VBox themeLayout = new VBox(25);
-        themeLayout.setPadding(new Insets(25));
-        themeLayout.setStyle("-fx-background-color: -fx-secondary-bg; -fx-border-color: -fx-border-color-custom; -fx-border-width: 0 1 1 1; -fx-background-radius: 0 0 8px 8px;");
-
-        HBox topSection = new HBox(30);
-        bigPreview = new VBox();
-        bigPreview.setPrefSize(280, 160);
-        updatePreviewBox("#121212");
-
-        VBox rightThemes = new VBox(15);
-        Label lblSelect = new Label("Select a theme to apply globally");
-        lblSelect.setStyle("-fx-font-weight: bold; -fx-font-size: 14px; -fx-text-fill: -fx-font-color;");
-        
-        GridPane themeGrid = new GridPane();
-        themeGrid.setHgap(15); themeGrid.setVgap(15);
-        themeGrid.add(createMiniTheme("#202124", "#8ab4f8", scene), 0, 0); 
-        themeGrid.add(createMiniTheme("#1e3a8a", "#3b82f6", scene), 1, 0); 
-        themeGrid.add(createMiniTheme("#e2e8f0", "#94a3b8", scene), 2, 0); 
-        themeGrid.add(createMiniTheme("#2e1065", "#c026d3", scene), 0, 1); 
-        themeGrid.add(createMiniTheme("#121212", "#0078D7", scene), 1, 1); 
-        themeGrid.add(createMiniTheme("#0f766e", "#ccfbf1", scene), 2, 1); 
-        
-        rightThemes.getChildren().addAll(lblSelect, themeGrid);
-        topSection.getChildren().addAll(bigPreview, rightThemes);
-
-        Label displayTitle = new Label("Display Mode");
-        displayTitle.setStyle("-fx-font-weight: bold; -fx-font-size: 16px; -fx-text-fill: -fx-font-color;");
-
-        modeDropdown = new ComboBox<>();
-        modeDropdown.getItems().addAll("Dark Mode", "Light Mode", "Auto (System)");
-        modeDropdown.setValue(App.currentMode);
-        modeDropdown.setPrefWidth(250);
-        modeDropdown.setOnAction(e -> App.setThemeMode(modeDropdown.getValue(), scene));
-
-        Label accentTitle = new Label("System Accent Color");
-        accentTitle.setStyle("-fx-font-weight: bold; -fx-font-size: 16px; -fx-text-fill: -fx-font-color;");
-
-        ColorPicker accentPicker = new ColorPicker(Color.valueOf("#0078D7"));
-        accentPicker.setStyle("-fx-background-color: transparent; -fx-border-color: -fx-border-color-custom;");
-        
-        // FIX: The accent picker NO LONGER overwrites the inline styles. It only targets the CSS variable!
-        accentPicker.setOnAction(e -> {
-            String hex = toHex(accentPicker.getValue());
-            scene.getRoot().setStyle("-fx-button-color: " + hex + ";"); 
-        });
-        
-        themeLayout.getChildren().addAll(topSection, new Separator(), displayTitle, modeDropdown, accentTitle, accentPicker);
-        tabPersonalization.setContent(themeLayout);
-
-        // --- TAB 3: LANGUAGE & SYSTEM ---
-        Tab tabSystem = new Tab("Localization & System");
-        VBox sysLayout = new VBox(25);
-        sysLayout.setPadding(new Insets(25));
-        sysLayout.setStyle("-fx-background-color: -fx-secondary-bg; -fx-border-color: -fx-border-color-custom; -fx-border-width: 0 1 1 1; -fx-background-radius: 0 0 8px 8px;");
-        
-        Label sysTitle = new Label("Language Settings");
-        sysTitle.setStyle("-fx-font-weight: bold; -fx-font-size: 16px; -fx-text-fill: -fx-font-color;");
-        
-        ComboBox<String> langBox = new ComboBox<>();
-        langBox.getItems().addAll("English (US)", "বাংলা (Bangla)", "Deutsch (German)");
-        langBox.setValue("English (US)"); 
-        langBox.setPrefWidth(200);
-        
-        Label langMsg = new Label();
-        langBox.setOnAction(e -> {
-            langMsg.setText("Language set to: " + langBox.getValue() + " (Requires restart)");
-            langMsg.setStyle("-fx-text-fill: -fx-button-color;");
-        });
-
-        Label resetTitle = new Label("System Reset");
-        resetTitle.setStyle("-fx-font-weight: bold; -fx-font-size: 16px; -fx-text-fill: -fx-font-color;");
-        
-        Button btnReset = new Button("Restore Defaults");
-        btnReset.setStyle("-fx-background-color: #ef4444; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;");
-        btnReset.setOnAction(e -> {
-            scene.getRoot().setStyle(""); 
-            App.setThemeMode("Dark Mode", scene);
-            accentPicker.setValue(Color.valueOf("#0078D7"));
-            langBox.setValue("English (US)");
-            langMsg.setText("");
-        });
-
-        sysLayout.getChildren().addAll(sysTitle, langBox, langMsg, new Separator(), resetTitle, btnReset);
-        tabSystem.setContent(sysLayout);
-
-        tabPane.getTabs().addAll(tabAccount, tabPersonalization, tabSystem);
+        tabPane.getTabs().addAll(accountTab(), adminsTab(), personalizationTab(scene), systemTab(scene));
         layout.getChildren().addAll(title, tabPane);
-        
         return layout;
     }
 
-    private static void updatePreviewBox(String bgColor) {
-        if(bigPreview != null) {
-            bigPreview.setStyle("-fx-background-color: " + bgColor + "; -fx-background-radius: 12px; -fx-border-color: -fx-border-color-custom; -fx-border-radius: 12px; -fx-border-width: 8px;");
-        }
-    }
+    // --- TAB 1: ACCOUNT ---
+    private static Tab accountTab() {
+        Tab tab = new Tab("Account & Security");
+        VBox box = new VBox(12);
+        box.getStyleClass().add("tab-body");
 
-    private static VBox createMiniTheme(String bgColor, String accentColor, Scene scene) {
-        VBox box = new VBox();
-        box.setPrefSize(90, 70);
-        box.setStyle("-fx-background-color: " + bgColor + "; -fx-background-radius: 8px; -fx-cursor: hand; border: 1px solid -fx-border-color-custom;");
-        
-        VBox accentIndicator = new VBox();
-        accentIndicator.setPrefSize(24, 16);
-        accentIndicator.setStyle("-fx-background-color: " + accentColor + "; -fx-background-radius: 4px;");
-        
-        box.setAlignment(Pos.BOTTOM_RIGHT);
-        box.setPadding(new Insets(8));
-        box.getChildren().add(accentIndicator);
-        
-        box.setOnMouseEntered(e -> { box.setScaleX(1.08); box.setScaleY(1.08); box.setEffect(new DropShadow(15, Color.BLACK)); });
-        box.setOnMouseExited(e -> { box.setScaleX(1.0); box.setScaleY(1.0); box.setEffect(null); });
+        Label accTitle = Ui.sectionTitle("Admin Profile: " + App.getCurrentUser().getUsername());
 
-        // FIX: Only injects the CSS variables dynamically, preserving the layout borders
-        box.setOnMouseClicked(e -> {
-            scene.getRoot().setStyle("-fx-bg-color: " + bgColor + "; -fx-button-color: " + accentColor + ";");
-            updatePreviewBox(bgColor); 
+        String[] adminDetails = Database.getAdminDetails(App.getCurrentUser().getUsername());
+        TextField nameInput = new TextField(adminDetails[0]);
+        TextField phoneInput = new TextField(adminDetails[1]);
+
+        Button btnSaveAcc = Ui.button("Update Profile", "accent-button");
+        Label accMessage = Ui.statusLabel();
+        btnSaveAcc.setOnAction(e -> {
+            String name = nameInput.getText().trim(), phone = phoneInput.getText().trim();
+            if (!Validator.isValidName(name)) { Ui.error(accMessage, "Enter a valid full name."); return; }
+            if (!phone.equals("N/A") && !Validator.isValidPhone(phone)) { Ui.error(accMessage, "Enter a Bangladeshi mobile number, e.g. 01712345678."); return; }
+            if (Database.updateAdminProfile(App.getCurrentUser().getUsername(), name, phone)) Ui.success(accMessage, "Profile updated successfully!");
+            else Ui.error(accMessage, "Failed to update profile.");
         });
-        
-        return box;
+
+        PasswordField current = new PasswordField();
+        PasswordField newPass = new PasswordField();
+        PasswordField confirm = new PasswordField();
+        Button btnPass = Ui.button("Change Password", "ghost-button");
+        Label passMessage = Ui.statusLabel();
+        btnPass.setOnAction(e -> {
+            if (!Validator.isStrongEnough(newPass.getText())) { Ui.error(passMessage, "The new password needs at least 6 characters."); return; }
+            if (!newPass.getText().equals(confirm.getText())) { Ui.error(passMessage, "The new passwords do not match."); return; }
+            if (Database.changePassword(App.getCurrentUser().getUsername(), current.getText(), newPass.getText())) {
+                Ui.success(passMessage, "Password changed. Use it next time you sign in.");
+                current.clear(); newPass.clear(); confirm.clear();
+            } else {
+                Ui.error(passMessage, "The current password is wrong.");
+            }
+        });
+
+        box.getChildren().addAll(accTitle, Ui.field("Full name", nameInput), Ui.field("Phone", phoneInput), btnSaveAcc, accMessage,
+                new Separator(), Ui.sectionTitle("Change Password"), Ui.field("Current password", current),
+                Ui.field("New password (at least 6 characters)", newPass), Ui.field("New password again", confirm), btnPass, passMessage);
+        for (Node n : box.getChildren()) if (n instanceof VBox field) field.setMaxWidth(320);
+        ScrollPane sp = new ScrollPane(box);
+        sp.setFitToWidth(true);
+        tab.setContent(sp);
+        return tab;
     }
 
-    // Unused in current layout, but updated for consistency
-    private static HBox createSettingRow(String iconUnicode, String titleText, String subText, Node controlNode) {
-        HBox row = new HBox(15);
-        row.setAlignment(Pos.CENTER_LEFT);
-        row.setPadding(new Insets(12, 20, 12, 20));
-        row.setStyle("-fx-background-color: rgba(128,128,128,0.05); -fx-background-radius: 8px;");
+    // --- TAB 2: ADMIN ACCOUNTS (only signed-in admins can create new ones) ---
+    private static Tab adminsTab() {
+        Tab tab = new Tab("Admin Accounts");
+        HBox box = new HBox(32);
+        box.getStyleClass().add("tab-body");
 
-        // FIX: Now uses dynamic font-color
-        Label icon = new Label(iconUnicode);
-        icon.setStyle("-fx-font-size: 18px; -fx-text-fill: -fx-font-color;");
+        ListView<String> list = new ListView<>();
+        list.setPrefWidth(320);
+        Runnable reload = () -> {
+            list.getItems().clear();
+            for (Admin a : Database.getAdmins())
+                list.getItems().add(a.getUsername() + "  ·  " + a.getFullName() + (a.getUsername().equals(App.getCurrentUser().getUsername()) ? "  (you)" : ""));
+        };
+        reload.run();
 
-        VBox textContainer = new VBox(2);
-        textContainer.setAlignment(Pos.CENTER_LEFT);
-        
-        Label title = new Label(titleText);
-        title.setStyle("-fx-font-size: 14px; -fx-text-fill: -fx-font-color;");
-        
-        Label subtitle = new Label(subText);
-        subtitle.setStyle("-fx-font-size: 12px; -fx-text-fill: -fx-muted-color;");
-        
-        textContainer.getChildren().addAll(title, subtitle);
+        Label listMsg = Ui.statusLabel();
+        Button btnRemove = Ui.button("Remove Selected Admin", "danger-ghost");
+        btnRemove.disableProperty().bind(list.getSelectionModel().selectedItemProperty().isNull());
+        btnRemove.setOnAction(e -> {
+            String username = list.getSelectionModel().getSelectedItem().split("  ")[0];
+            if (!Ui.confirm(list, "Remove admin '" + username + "'?", "They will no longer be able to sign in.")) return;
+            if (Ui.showResult(listMsg, Database.deleteAdmin(username, App.getCurrentUser().getUsername()))) reload.run();
+        });
+        VBox left = new VBox(12, Ui.sectionTitle("Existing Admins"), list, btnRemove, listMsg);
 
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
+        TextField fullName = new TextField(); fullName.setPromptText("Md Rahim Uddin");
+        TextField phone = new TextField(); phone.setPromptText("01712345678");
+        TextField username = new TextField(); username.setPromptText("letters, digits, _ or .");
+        PasswordField pass = new PasswordField();
+        PasswordField confirm = new PasswordField();
+        Button btnCreate = Ui.button("Register Admin", "accent-button");
+        Label createMsg = Ui.statusLabel();
+        btnCreate.setOnAction(e -> {
+            String n = fullName.getText().trim(), ph = phone.getText().trim(), u = username.getText().trim();
+            if (n.isEmpty() || ph.isEmpty() || u.isEmpty() || pass.getText().isEmpty()) { Ui.error(createMsg, "Please fill in all fields."); return; }
+            if (!Validator.isValidName(n)) { Ui.error(createMsg, "Enter a valid full name."); return; }
+            if (!Validator.isValidPhone(ph)) { Ui.error(createMsg, "Enter a Bangladeshi mobile number, e.g. 01712345678."); return; }
+            if (!Validator.isValidUsername(u)) { Ui.error(createMsg, "Username: 3-30 letters, digits, _ or ."); return; }
+            if (!Validator.isStrongEnough(pass.getText())) { Ui.error(createMsg, "Password needs at least 6 characters."); return; }
+            if (!pass.getText().equals(confirm.getText())) { Ui.error(createMsg, "Passwords do not match!"); return; }
+            if (Database.registerAdmin(n, ph, u, pass.getText())) {
+                Ui.success(createMsg, "Admin '" + u + "' created. They can sign in now.");
+                fullName.clear(); phone.clear(); username.clear(); pass.clear(); confirm.clear();
+                reload.run();
+            } else {
+                Ui.error(createMsg, "Username already taken!");
+            }
+        });
+        VBox right = new VBox(12, Ui.sectionTitle("Register New Admin"), Ui.field("Full name", fullName), Ui.field("Phone", phone),
+            Ui.field("Username", username), Ui.field("Password (at least 6 characters)", pass), Ui.field("Password again", confirm), btnCreate, createMsg);
+        right.setPrefWidth(320);
 
-        row.getChildren().addAll(icon, textContainer, spacer, controlNode);
-        return row;
+        box.getChildren().addAll(left, right);
+        ScrollPane sp = new ScrollPane(box);
+        sp.setFitToWidth(true);
+        tab.setContent(sp);
+        return tab;
+    }
+
+    // --- TAB 3: PERSONALIZATION ---
+    private static Tab personalizationTab(Scene scene) {
+        Tab tab = new Tab("Personalization");
+        VBox themeLayout = new VBox(16);
+        themeLayout.getStyleClass().add("tab-body");
+
+        ComboBox<String> modeDropdown = new ComboBox<>();
+        ColorPicker accentPicker = new ColorPicker(Color.web(App.getAccent()));
+        ThemeCarousel carousel = new ThemeCarousel((theme, button) -> ThemeWipe.play(button, () -> App.useTheme(theme, scene)));
+        // Runs after every change of theme or mode, wherever it was made
+        App.setOnThemeChange(() -> {
+            modeDropdown.setValue(App.currentMode);
+            accentPicker.setValue(Color.web(App.getAccent()));
+            carousel.refresh();
+        });
+
+        Label displayTitle = Ui.sectionTitle("Display Mode");
+
+
+        modeDropdown.getItems().addAll("Dark Mode", "Light Mode", "Auto (System)");
+        modeDropdown.setValue(App.currentMode);
+        modeDropdown.setPrefWidth(250);
+        modeDropdown.setOnAction(e -> {
+            String mode = modeDropdown.getValue();
+            // Also called when the title bar button changes this box; the mode is already set then
+            if (!mode.equals(App.currentMode)) ThemeWipe.play(modeDropdown, () -> App.setThemeMode(mode, scene));
+        });
+
+        Label accentTitle = Ui.sectionTitle("System Accent Color");
+
+        accentPicker.setOnAction(e -> App.setAccent(toHex(accentPicker.getValue())));
+
+        CheckBox motionBox = new CheckBox("Play animations");
+        motionBox.setSelected(Motion.isEnabled());
+        motionBox.setOnAction(e -> Motion.setEnabled(motionBox.isSelected()));
+
+        themeLayout.getChildren().addAll(Ui.sectionTitle("Theme"), carousel, new Separator(), displayTitle, modeDropdown,
+                accentTitle, accentPicker, new Separator(), Ui.sectionTitle("Motion"), motionBox,
+                Ui.subtitle("Turn this off on a slow computer, or if movement is uncomfortable."));
+        ScrollPane sp = new ScrollPane(themeLayout);
+        sp.setFitToWidth(true);
+        tab.setContent(sp);
+        return tab;
+    }
+
+    // --- TAB 4: BACKUP & SYSTEM ---
+    private static Tab systemTab(Scene scene) {
+        Tab tab = new Tab("Backup & System");
+        VBox sysLayout = new VBox(16);
+        sysLayout.getStyleClass().add("tab-body");
+
+        Label backupTitle = Ui.sectionTitle("Database Backup");
+        Label backupInfo = Ui.subtitle("Saves a complete copy of every student, room, allocation, notice and admin. Keep one before each semester's allocation run.\nIn use now: " + Database.getFilePath());
+        Button btnBackup = Ui.button("Back Up Database", "accent-button");
+        Label backupMsg = Ui.statusLabel();
+        btnBackup.setOnAction(e -> {
+            FileChooser chooser = new FileChooser();
+            chooser.setTitle("Save Database Backup");
+            chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("SQLite database", "*.db"));
+            chooser.setInitialFileName("hostel-backup-" + LocalDate.now() + ".db");
+            File file = chooser.showSaveDialog(btnBackup.getScene().getWindow());
+            if (file != null) Ui.showResult(backupMsg, Database.backupTo(file));
+        });
+
+        Label resetTitle = Ui.sectionTitle("System Reset");
+        Button btnReset = Ui.button("Restore Default Appearance", "ghost-button");
+        btnReset.setOnAction(e -> ThemeWipe.play(btnReset, () -> App.useTheme(Theme.EVERGREEN, scene)));
+
+        sysLayout.getChildren().addAll(backupTitle, backupInfo, btnBackup, backupMsg,
+                new Separator(), resetTitle, Ui.subtitle("Resets colours and display mode. Your data is not touched."), btnReset);
+        ScrollPane sp = new ScrollPane(sysLayout);
+        sp.setFitToWidth(true);
+        tab.setContent(sp);
+        return tab;
     }
 
     private static String toHex(Color c) {
         return String.format("#%02X%02X%02X",
-            (int) (c.getRed() * 255), (int) (c.getGreen() * 255), (int) (c.getBlue() * 255));
+            (int) Math.round(c.getRed() * 255), (int) Math.round(c.getGreen() * 255), (int) Math.round(c.getBlue() * 255));
     }
 }

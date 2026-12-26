@@ -1,156 +1,183 @@
 package com.mahedi;
 
-import javafx.animation.FadeTransition;
-import javafx.animation.KeyFrame;
-import javafx.animation.ScaleTransition;
-import javafx.animation.Timeline;
-import javafx.collections.FXCollections;
-import javafx.collections.ObservableList;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.prefs.Preferences;
 import javafx.geometry.Insets;
-import javafx.geometry.VPos;
+import javafx.geometry.Pos;
+import javafx.scene.chart.BarChart;
 import javafx.scene.chart.CategoryAxis;
 import javafx.scene.chart.LineChart;
 import javafx.scene.chart.NumberAxis;
-import javafx.scene.chart.PieChart;
 import javafx.scene.chart.XYChart;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
-import javafx.scene.image.Image;
-import javafx.scene.image.ImageView;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.*;
-import javafx.scene.text.Font;
-import javafx.scene.text.FontWeight;
-import javafx.scene.text.Text;
-import javafx.util.Duration;
-import java.util.ArrayList;
-import java.util.List;
 
 public class DashboardView {
-    
-    private static int currentImageIndex = 0;
+    private static final Preferences PREFS = Preferences.userNodeForPackage(DashboardView.class);
 
     public static ScrollPane getView() {
-        VBox layout = new VBox(25);
-        layout.setPadding(new Insets(30, 30, 60, 30));
-        layout.setStyle("-fx-background-color: transparent;");
+        VBox layout = Ui.page();
 
-        Pane imageContainer = new Pane();
-        imageContainer.setMinSize(750, 130);
-        imageContainer.setMaxSize(750, 130); 
-        
-        String[] imagePaths = {"/images/yksg1.jpg", "/images/yksg2.jpg", "/images/yksg3.jpg", "/images/rasg1.jpg", "/images/rasg2.jpg"};
-        List<ImageView> validImages = new ArrayList<>();
-        
-        for (String path : imagePaths) {
-            try {
-                Image img = new Image(DashboardView.class.getResource(path).toExternalForm());
-                if (!img.isError()) {
-                    ImageView iv = new ImageView(img);
-                    iv.setFitWidth(800); iv.setPreserveRatio(true); iv.setLayoutY(-50); 
-                    iv.setScaleX(1.8); iv.setScaleY(1.8);
-                    iv.setOpacity(validImages.isEmpty() ? 1.0 : 0.0); 
-                    validImages.add(iv); imageContainer.getChildren().add(iv);
-                }
-            } catch (Exception e) {}
+        int totalSeats = Database.getTotalSeatsCount();
+        int occupiedSeats = Database.getOccupiedSeatsCount();
+        int availableSeats = Database.getAvailableSeatsCount();
+        int rate = totalSeats == 0 ? 0 : Math.round(occupiedSeats * 100f / totalSeats);
+
+        GridPane middle = columns(3);
+        middle.add(buildCapacity(rate, occupiedSeats, availableSeats), 0, 0);
+        middle.add(buildTasks(), 1, 0, 2, 1);
+
+        layout.getChildren().addAll(buildWelcome(availableSeats),
+            buildStats(availableSeats), middle, buildTrendChart(), buildHallChart());
+
+        ScrollPane scroller = new ScrollPane(layout);
+        scroller.setFitToWidth(true);
+        return scroller;
+    }
+
+    private static String greeting() {
+        int hour = LocalTime.now().getHour();
+        return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+    }
+
+    // Campus photos with the greeting and the state of the hostels in one sentence
+    private static PhotoPanel buildWelcome(int freeBeds) {
+        Label date = new Label(LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.ENGLISH)));
+        date.getStyleClass().add("photo-caption");
+        String name = Database.getAdminDetails(App.getCurrentUser().getUsername())[0];
+        int waiting = Database.getUnallocatedStudents().size();
+        Label state = new Label((waiting == 0 ? "Everyone has a room" : waiting == 1 ? "1 student is waiting for a room" : waiting + " students are waiting for a room")
+            + (freeBeds == 1 ? ", and 1 bed is free." : ", and " + freeBeds + " beds are free."));
+        state.getStyleClass().add("photo-caption");
+
+        VBox text = new VBox(4, date, Motion.decode(greeting() + ", " + name, "photo-title"), state);
+        text.setAlignment(Pos.BOTTOM_LEFT);
+        text.setPadding(new Insets(24, 32, 24, 32));
+        PhotoPanel panel = new PhotoPanel(text, "yksg1.jpg", "yksg2.jpg", "yksg3.jpg", "rasg1.jpg").rounded();
+        panel.setMinHeight(232);
+        panel.setMaxHeight(232);
+        return panel;
+    }
+
+    private static GridPane buildStats(int availableSeats) {
+        List<Student> queue = AllocationEngine.prioritize(Database.getUnallocatedStudents());
+        int waiting = queue.size();
+        GridPane grid = columns(4);
+        grid.add(statTile("Students", "Manage Students", Database.getTotalStudentsCount(), "housed or waiting"), 0, 0);
+        grid.add(statTile("Rooms", "Manage Rooms", Database.getTotalRoomsCount(), Database.getMaintenanceRoomsCount() + " under maintenance"), 1, 0);
+        grid.add(statTile("Full rooms", "Full", Database.getOccupiedRoomsCount(), "all " + Room.CAPACITY + " beds taken"), 2, 0);
+        grid.add(statTile("Free beds", "Bed", availableSeats, "ready to be assigned"), 3, 0);
+
+        // The waiting list is the one number that needs action, so it gets the space and the button
+        Button btnPlace = Ui.button(waiting > 0 ? "Open Smart Allocation" : "View allocations", waiting > 0 ? "accent-button" : "ghost-button");
+        btnPlace.setOnAction(e -> App.openPage(waiting > 0 ? "Smart Allocation" : "View Allocations"));
+        Region grow = new Region();
+        HBox.setHgrow(grow, Priority.ALWAYS);
+        VBox text = statText("Waiting list", waiting, waiting > 0 ? "without a room yet" : "everyone has a room");
+        text.setMinWidth(120);
+        AvatarStack faces = new AvatarStack(); // whoever is next in line comes first
+        faces.setPeople(queue.stream().map(Student::getName).toList());
+        HBox wide = new HBox(16, text, faces, grow, btnPlace);
+        wide.setAlignment(Pos.CENTER_LEFT);
+        wide.getStyleClass().addAll("card", "stat-tile");
+        grid.add(wide, 0, 1, 3, 1);
+        grid.add(statTile("Admins", "Admins", Database.getTotalAdminsCount(), "can sign in"), 3, 1);
+        return grid;
+    }
+
+    private static VBox statTile(String title, String icon, int value, String note) {
+        VBox tile = statText(title, value, note);
+        StackPane badge = new StackPane(Icons.of(icon));
+        badge.getStyleClass().add("icon-badge");
+        badge.setMaxSize(36, 36);
+        Region grow = new Region();
+        HBox.setHgrow(grow, Priority.ALWAYS);
+        HBox top = new HBox(tile.getChildren().get(0), grow, badge);
+        top.setAlignment(Pos.CENTER_LEFT);
+        tile.getChildren().add(0, top);
+        tile.getStyleClass().addAll("card", "stat-tile");
+        return tile;
+    }
+
+    private static VBox statText(String title, int value, String note) {
+        Label small = Ui.subtitle(note);
+        small.getStyleClass().add("small");
+        return new VBox(new Label(title), new Odometer(value, "", "stat-value"), small);
+    }
+
+    private static VBox buildCapacity(int rate, int occupied, int free) {
+        VBox card = Ui.card(16);
+        OccupancyRing ring = new OccupancyRing(rate, 82);
+        VBox.setVgrow(ring, Priority.ALWAYS);
+        Label detail = Ui.subtitle(occupied + " occupied, " + free + " free. Rooms under maintenance are not counted.");
+        card.getChildren().addAll(Ui.sectionTitle("Bed capacity"), ring, detail);
+        return card;
+    }
+
+    private static VBox buildTasks() {
+        DragList list = new DragList();
+        list.setOnReorder(() -> PREFS.put("taskOrder", String.join("\n",
+            list.getChildren().stream().map(row -> (String) row.getUserData()).toList())));
+
+        // The admin's own order from last time; a task that is new since then has index -1 and comes first
+        List<String> savedOrder = List.of(PREFS.get("taskOrder", "").split("\n"));
+        List<String> tasks = new ArrayList<>(Database.generateSmartToDos());
+        tasks.sort(Comparator.comparingInt(task -> savedOrder.indexOf(task.split(": ", 2)[0])));
+        for (String task : tasks) {
+            // Each task reads "Title: what to do"
+            String[] parts = task.split(": ", 2);
+            Label title = new Label(parts[0]);
+            title.getStyleClass().add("task-title");
+            VBox text = new VBox(4, title);
+            if (parts.length == 2) text.getChildren().add(Ui.subtitle(parts[1]));
+            HBox.setHgrow(text, Priority.ALWAYS);
+            HBox row = new HBox(8, text, Icons.of("Grip"));
+            row.setAlignment(Pos.CENTER_LEFT);
+            row.getStyleClass().add("task");
+            row.setUserData(parts[0]);
+            list.addRow(row);
         }
+        Motion.stagger(list.getChildren(), 350, 70);
 
-        Text textMask = new Text("DIU HOSTELS");
-        textMask.setFont(Font.font("Segoe UI", FontWeight.BLACK, 110)); 
-        textMask.setTextOrigin(VPos.TOP); textMask.setLayoutX(35); 
-        imageContainer.setClip(textMask);
+        ScrollPane scroller = new ScrollPane(list);
+        scroller.setFitToWidth(true);
+        scroller.setPrefHeight(260);
+        VBox.setVgrow(scroller, Priority.ALWAYS);
+        VBox card = Ui.card(8);
+        card.getChildren().addAll(Ui.sectionTitle("Needs attention"), Ui.subtitle("Drag a row to put your own priorities first."), scroller);
+        return card;
+    }
 
-        if (!validImages.isEmpty()) {
-            ScaleTransition firstZoom = new ScaleTransition(Duration.seconds(7), validImages.get(0));
-            firstZoom.setFromX(1.8); firstZoom.setFromY(1.8); firstZoom.setToX(1.0); firstZoom.setToY(1.0); firstZoom.play();
-
-            Timeline slideShow = new Timeline(new KeyFrame(Duration.seconds(7), event -> {
-                int nextIndex = (currentImageIndex + 1) % validImages.size();
-                ImageView currentImg = validImages.get(currentImageIndex);
-                ImageView nextImg = validImages.get(nextIndex);
-                
-                FadeTransition fadeOut = new FadeTransition(Duration.seconds(1.5), currentImg); fadeOut.setToValue(0.0);
-                nextImg.setScaleX(1.8); nextImg.setScaleY(1.8);
-                FadeTransition fadeIn = new FadeTransition(Duration.seconds(1.5), nextImg); fadeIn.setToValue(1.0);
-                
-                ScaleTransition zoomOut = new ScaleTransition(Duration.seconds(7), nextImg);
-                zoomOut.setFromX(1.8); zoomOut.setFromY(1.8); zoomOut.setToX(1.0); zoomOut.setToY(1.0);
-                
-                fadeOut.play(); fadeIn.play(); zoomOut.play();
-                currentImageIndex = nextIndex;
-            }));
-            slideShow.setCycleCount(Timeline.INDEFINITE); slideShow.play();
+    // A grid whose columns share the width equally
+    private static GridPane columns(int count) {
+        GridPane grid = new GridPane();
+        grid.setHgap(16);
+        grid.setVgap(16);
+        for (int i = 0; i < count; i++) {
+            ColumnConstraints c = new ColumnConstraints();
+            c.setPercentWidth(100.0 / count);
+            grid.getColumnConstraints().add(c);
         }
+        return grid;
+    }
 
-        Label title = new Label("Central Office Control Panel");
-        title.setStyle("-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: -fx-font-color;");
-
-        FlowPane statsRow = new FlowPane(15, 15);
-        statsRow.getChildren().addAll(
-            createStatCard("Total Students", String.valueOf(Database.getTotalStudentsCount()), "#3b82f6"),
-            createStatCard("Total Rooms", String.valueOf(Database.getTotalRoomsCount()), "#8b5cf6"),
-            createStatCard("Occupied Rooms", String.valueOf(Database.getOccupiedRoomsCount()), "#22c55e"),
-            createStatCard("Available Seats", String.valueOf(Database.getAvailableSeatsCount()), "#ec4899"),
-            createStatCard("System Admins", String.valueOf(Database.getTotalAdminsCount()), "#f59e0b")
-        );
-
-        HBox splitSection = new HBox(20);
-        splitSection.setPrefHeight(320);
-        splitSection.setMinHeight(320);
-        
-        VBox graphArea = new VBox(10);
-        graphArea.setPadding(new Insets(20));
-        graphArea.setStyle("-fx-background-color: -fx-secondary-bg; -fx-border-color: -fx-border-color-custom; -fx-border-radius: 8px; -fx-background-radius: 8px;");
-        graphArea.setPrefWidth(400);
-
-        Label graphTitle = new Label("Live Capacity (Pie)");
-        graphTitle.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: -fx-button-color;");
-
-        int avail = Database.getAvailableSeatsCount();
-        int occ = Database.getOccupiedSeatsCount();
-        
-        PieChart capacityChart = new PieChart();
-        if (avail == 0 && occ == 0) capacityChart.setData(FXCollections.observableArrayList(new PieChart.Data("Empty", 1)));
-        else capacityChart.setData(FXCollections.observableArrayList(new PieChart.Data("Occupied", occ), new PieChart.Data("Available", avail)));
-        capacityChart.setLegendVisible(true);
-        capacityChart.setLabelsVisible(false); 
-        capacityChart.setMaxHeight(220); 
-        graphArea.getChildren().addAll(graphTitle, capacityChart);
-
-        VBox todoArea = new VBox(10);
-        todoArea.setPadding(new Insets(20));
-        todoArea.setStyle("-fx-background-color: -fx-secondary-bg; -fx-border-color: -fx-border-color-custom; -fx-border-radius: 8px; -fx-background-radius: 8px;");
-        HBox.setHgrow(todoArea, Priority.ALWAYS); 
-
-        Label todoTitle = new Label("Actionable To-Do & Alerts");
-        todoTitle.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: -fx-button-color;");
-
-        VBox todoListContainer = new VBox(10);
-        for (String task : Database.generateSmartToDos()) {
-            Label taskLabel = new Label(task);
-            taskLabel.setWrapText(true);
-            taskLabel.setStyle("-fx-text-fill: -fx-font-color; -fx-font-size: 13px; -fx-padding: 8px; -fx-background-color: rgba(128,128,128,0.1); -fx-background-radius: 6px;");
-            todoListContainer.getChildren().add(taskLabel);
-        }
-
-        ScrollPane scrollableTodos = new ScrollPane(todoListContainer);
-        scrollableTodos.setFitToWidth(true);
-        scrollableTodos.setStyle("-fx-background: transparent; -fx-background-color: transparent;");
-        VBox.setVgrow(scrollableTodos, Priority.ALWAYS);
-        todoArea.getChildren().addAll(todoTitle, scrollableTodos);
-        splitSection.getChildren().addAll(graphArea, todoArea);
-
-        // --- NEW LINE GRAPH FORMATTING ---
-        VBox lineChartArea = new VBox(10);
-        lineChartArea.setPadding(new Insets(20));
-        lineChartArea.setStyle("-fx-background-color: -fx-secondary-bg; -fx-border-color: -fx-border-color-custom; -fx-border-radius: 8px; -fx-background-radius: 8px;");
-        
-        Label lineTitle = new Label("Application Pipeline Trends");
-        lineTitle.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: -fx-button-color;");
+    private static VBox buildTrendChart() {
+        VBox area = Ui.card(8);
 
         CategoryAxis xAxis = new CategoryAxis();
-        xAxis.setLabel("Timeline (Month & Year)"); // Labels the bottom correctly
-        
         NumberAxis yAxis = new NumberAxis();
+        yAxis.setLabel("Students");
+        yAxis.setMinorTickVisible(false);
         yAxis.setTickLabelFormatter(new NumberAxis.DefaultFormatter(yAxis, null, null) {
             @Override public String toString(Number object) { return String.format("%d", object.intValue()); }
         });
@@ -158,47 +185,51 @@ public class DashboardView {
         LineChart<String, Number> lineChart = new LineChart<>(xAxis, yAxis);
         lineChart.setLegendVisible(true);
         lineChart.setPrefHeight(270);
+        lineChart.setAnimated(false);
 
-        XYChart.Series<String, Number> applied = new XYChart.Series<>(); applied.setName("Total Registered");
-        XYChart.Series<String, Number> allocated = new XYChart.Series<>(); allocated.setName("Successfully Placed");
+        XYChart.Series<String, Number> moveIns = new XYChart.Series<>(); moveIns.setName("Move-ins");
+        XYChart.Series<String, Number> moveOuts = new XYChart.Series<>(); moveOuts.setName("Move-outs");
+        for (Map.Entry<String, int[]> month : Database.getMonthlyTrend(6).entrySet()) {
+            moveIns.getData().add(new XYChart.Data<>(month.getKey(), month.getValue()[0]));
+            moveOuts.getData().add(new XYChart.Data<>(month.getKey(), month.getValue()[1]));
+        }
+        lineChart.getData().addAll(List.of(moveIns, moveOuts));
+        attachTooltips(moveIns);
+        attachTooltips(moveOuts);
 
-        int tStuds = Database.getTotalStudentsCount();
-        int tAlloc = tStuds - Database.getUnallocatedStudents().size();
-        
-        // Simulating the curve leading up to August 2026
-        String[] months = {"Mar 2026", "Apr 2026", "May 2026", "Jun 2026", "Jul 2026", "Aug 2026"};
-        
-        applied.getData().add(new XYChart.Data<>(months[0], (int)(tStuds * 0.1)));
-        applied.getData().add(new XYChart.Data<>(months[1], (int)(tStuds * 0.3)));
-        applied.getData().add(new XYChart.Data<>(months[2], (int)(tStuds * 0.5)));
-        applied.getData().add(new XYChart.Data<>(months[3], (int)(tStuds * 0.75)));
-        applied.getData().add(new XYChart.Data<>(months[4], (int)(tStuds * 0.9)));
-        applied.getData().add(new XYChart.Data<>(months[5], tStuds));
-
-        allocated.getData().add(new XYChart.Data<>(months[0], (int)(tAlloc * 0.05)));
-        allocated.getData().add(new XYChart.Data<>(months[1], (int)(tAlloc * 0.2)));
-        allocated.getData().add(new XYChart.Data<>(months[2], (int)(tAlloc * 0.4)));
-        allocated.getData().add(new XYChart.Data<>(months[3], (int)(tAlloc * 0.7)));
-        allocated.getData().add(new XYChart.Data<>(months[4], (int)(tAlloc * 0.85)));
-        allocated.getData().add(new XYChart.Data<>(months[5], tAlloc));
-
-        lineChart.getData().addAll(applied, allocated);
-        lineChartArea.getChildren().addAll(lineTitle, lineChart);
-
-        layout.getChildren().addAll(imageContainer, title, statsRow, splitSection, lineChartArea);
-
-        ScrollPane mainScroller = new ScrollPane(layout);
-        mainScroller.setFitToWidth(true);
-        mainScroller.setStyle("-fx-background: transparent; -fx-background-color: transparent;");
-        return mainScroller;
+        area.getChildren().addAll(Ui.sectionTitle("Move-ins and move-outs, last 6 months"), lineChart);
+        return area;
     }
 
-    private static VBox createStatCard(String titleText, String valueText, String colorHex) {
-        VBox card = new VBox(5);
-        card.setPadding(new Insets(15, 20, 15, 20)); card.setPrefWidth(180); 
-        card.setStyle("-fx-background-color: -fx-secondary-bg; -fx-border-color: -fx-border-color-custom; -fx-border-radius: 8px; -fx-background-radius: 8px;");
-        Label lblTitle = new Label(titleText); lblTitle.setStyle("-fx-text-fill: -fx-muted-color; -fx-font-size: 13px; -fx-font-weight: bold;");
-        Label lblValue = new Label(valueText); lblValue.setStyle("-fx-text-fill: " + colorHex + "; -fx-font-size: 32px; -fx-font-weight: bold;");
-        card.getChildren().addAll(lblTitle, lblValue); return card;
+    private static VBox buildHallChart() {
+        VBox area = Ui.card(10);
+        CategoryAxis xAxis = new CategoryAxis();
+        NumberAxis yAxis = new NumberAxis(0, 100, 20);
+        yAxis.setLabel("Beds in use (%)");
+        BarChart<String, Number> bar = new BarChart<>(xAxis, yAxis);
+        bar.setLegendVisible(false);
+        bar.setAnimated(false);
+        bar.setPrefHeight(260);
+        bar.categoryGapProperty().bind(bar.widthProperty().multiply(0.16)); // slim bars at any window size
+
+        XYChart.Series<String, Number> series = new XYChart.Series<>();
+        for (Map.Entry<String, int[]> hall : Database.getHallOccupancy().entrySet()) {
+            int[] v = hall.getValue();
+            double pct = v[1] == 0 ? 0 : Math.round(v[0] * 1000.0 / v[1]) / 10.0;
+            XYChart.Data<String, Number> d = new XYChart.Data<>(hall.getKey().replace(" Scholar Garden", " SG"), pct);
+            series.getData().add(d);
+        }
+        bar.getData().add(series);
+        for (XYChart.Data<String, Number> d : series.getData()) {
+            if (d.getNode() != null) Tooltip.install(d.getNode(), new Tooltip(d.getXValue() + ": " + d.getYValue() + "% full"));
+        }
+        area.getChildren().addAll(Ui.sectionTitle("Occupancy by hall"), bar);
+        return area;
+    }
+
+    private static void attachTooltips(XYChart.Series<String, Number> series) {
+        for (XYChart.Data<String, Number> d : series.getData()) {
+            if (d.getNode() != null) Tooltip.install(d.getNode(), new Tooltip(series.getName() + "\n" + d.getXValue() + ": " + d.getYValue()));
+        }
     }
 }

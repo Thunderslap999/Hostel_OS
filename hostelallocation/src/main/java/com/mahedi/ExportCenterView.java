@@ -1,91 +1,102 @@
 package com.mahedi;
 
+import java.io.File;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Supplier;
 import javafx.geometry.Insets;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import javafx.stage.FileChooser;
-import java.io.File;
-import java.io.PrintWriter;
-import java.sql.*;
 
 public class ExportCenterView {
     public static VBox getView() {
-        VBox layout = new VBox(20);
-        layout.setPadding(new Insets(30));
-        layout.setStyle("-fx-background-color: transparent;");
+        VBox layout = Ui.page();
 
-        Label title = new Label("1-Click Export Center");
-        title.setStyle("-fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: -fx-font-color;");
+        VBox title = Ui.header("Export Reports", "CSV files for record keeping or the university administration. They open in Excel and Google Sheets.");
+        Label status = Ui.statusLabel();
+        String today = LocalDate.now().toString();
 
-        VBox card = new VBox(20);
-        card.setPadding(new Insets(30));
-        card.setStyle("-fx-background-color: -fx-secondary-bg; -fx-border-color: -fx-border-color-custom; -fx-border-radius: 8px; -fx-background-radius: 8px;");
-        card.setMaxWidth(500);
+        VBox active = exportCard("Active allocations", "Who lives where today, with move-in dates.", status,
+            "Active_Allocations_" + today + ".csv",
+            new String[]{"Student Name", "Student ID", "Gender", "Hall Name", "Room Number", "Allocation Date"},
+            () -> {
+                List<String[]> rows = new ArrayList<>();
+                for (AllocationRecord r : Database.getAllocatedRecords())
+                    rows.add(new String[]{r.getStudentName(), r.getStudentId(), r.getGender(), r.getHallName(), r.getRoomNumber(), r.getAllocationDate()});
+                return rows;
+            });
 
-        Label info = new Label("Generate standardized CSV reports for offline record keeping or sharing with university administration.");
-        info.setStyle("-fx-text-fill: -fx-muted-color; -fx-wrap-text: true;");
+        VBox history = exportCard("Checkout history", "Past stays with move-out dates and reasons.", status,
+            "Checkout_History_" + today + ".csv",
+            new String[]{"Student Name", "Student ID", "Hall", "Room", "Move-In Date", "Move-Out Date", "Reason for Leaving"},
+            () -> {
+                List<String[]> rows = new ArrayList<>();
+                for (HistoryRecord h : Database.getHistoricalRecords())
+                    rows.add(new String[]{h.getStudentName(), h.getStudentId(), h.getHallName(), h.getRoomNumber(), h.getMoveInDate(), h.getMoveOutDate(), h.getReason()});
+                return rows;
+            });
 
-        Button btnExportActive = new Button("📥 Export Active Allocations (CSV)");
-        btnExportActive.getStyleClass().add("accent-button");
-        btnExportActive.setPrefWidth(Double.MAX_VALUE);
+        VBox students = exportCard("Student register", "Every registered student, housed or waiting.", status,
+            "Student_Register_" + today + ".csv",
+            new String[]{"Student ID", "Name", "Department", "Gender", "Credits Completed", "Semester Type", "Room"},
+            () -> {
+                var roomOf = Database.getStudentRoomMap();
+                List<String[]> rows = new ArrayList<>();
+                for (Student s : Database.getStudents())
+                    rows.add(new String[]{s.getStudentId(), s.getName(), s.getDepartment(), s.getGender(), String.valueOf(s.getCompletedCredits()), s.getSemesterType(), roomOf.getOrDefault(s.getStudentId(), "Waiting")});
+                return rows;
+            });
 
-        Button btnExportHistory = new Button("📋 Export Historical / Checkouts Report (CSV)");
-        btnExportHistory.setStyle("-fx-background-color: #8b5cf6; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 10px; -fx-cursor: hand; -fx-background-radius: 6px;");
-        btnExportHistory.setPrefWidth(Double.MAX_VALUE);
+        VBox rooms = exportCard("Room occupancy", "Beds used and status for every room.", status,
+            "Room_Occupancy_" + today + ".csv",
+            new String[]{"Room Number", "Hall Name", "Beds Used", "Capacity", "Status"},
+            () -> {
+                List<String[]> rows = new ArrayList<>();
+                for (Room r : Database.getRooms())
+                    rows.add(new String[]{r.getRoomNumber(), r.getHallName(), String.valueOf(r.getOccupancy()), String.valueOf(Room.CAPACITY), r.getStatus()});
+                return rows;
+            });
 
-        Label status = new Label();
-        status.setStyle("-fx-font-weight: bold;");
-
-        btnExportActive.setOnAction(e -> {
-            FileChooser fileChooser = new FileChooser();
-            fileChooser.setTitle("Save Active Allocations");
-            fileChooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("CSV Files", "*.csv"));
-            fileChooser.setInitialFileName("Active_Allocations.csv");
-            
-            File file = fileChooser.showSaveDialog(null);
-            if (file != null) {
-                try (PrintWriter pw = new PrintWriter(file);
-                     Connection conn = Database.connect(); 
-                     Statement stmt = conn.createStatement(); 
-                     ResultSet rs = stmt.executeQuery("SELECT s.name, s.student_id, r.hall_name, r.room_number, a.allocation_date FROM allocations a JOIN students s ON a.student_id = s.student_id JOIN rooms r ON a.room_number = r.room_number")) {
-                    
-                    pw.println("Student Name,Student ID,Hall Name,Room Number,Allocation Date");
-                    while(rs.next()) {
-                        pw.println(rs.getString("name") + "," + rs.getString("student_id") + "," + rs.getString("hall_name") + "," + rs.getString("room_number") + "," + rs.getString("allocation_date"));
-                    }
-                    status.setText("Success: Active allocations exported!");
-                    status.setStyle("-fx-text-fill: #22c55e;");
-                } catch (Exception ex) {
-                    status.setText("Error: Could not write file.");
-                    status.setStyle("-fx-text-fill: #ef4444;");
-                }
-            }
-        });
-
-        btnExportHistory.setOnAction(e -> {
-            FileChooser fileChooser = new FileChooser();
-            fileChooser.setTitle("Save Checkout History");
-            fileChooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("CSV Files", "*.csv"));
-            fileChooser.setInitialFileName("Checkout_History.csv");
-            
-            File file = fileChooser.showSaveDialog(null);
-            if (file != null) {
-                try (PrintWriter pw = new PrintWriter(file)) {
-                    pw.println("Student Name,Student ID,Hall,Room,Move-In Date,Move-Out Date,Reason for Leaving");
-                    for (String[] record : Database.getHistoricalRecords()) {
-                        pw.println(record[0] + "," + record[1] + "," + record[2] + "," + record[3] + "," + record[4] + "," + record[5] + "," + record[6]);
-                    }
-                    status.setText("Success: Historical checkout report exported!");
-                    status.setStyle("-fx-text-fill: #22c55e;");
-                } catch (Exception ex) {
-                    status.setText("Error: Could not write file.");
-                    status.setStyle("-fx-text-fill: #ef4444;");
-                }
-            }
-        });
-
-        card.getChildren().addAll(info, btnExportActive, btnExportHistory, status);
-        layout.getChildren().addAll(title, card);
+        GridPane grid = new GridPane();
+        grid.setHgap(16);
+        grid.setVgap(16);
+        for (int i = 0; i < 2; i++) {
+            ColumnConstraints half = new ColumnConstraints();
+            half.setPercentWidth(50);
+            grid.getColumnConstraints().add(half);
+        }
+        grid.add(active, 0, 0);
+        grid.add(history, 1, 0);
+        grid.add(students, 0, 1);
+        grid.add(rooms, 1, 1);
+        layout.getChildren().addAll(title, grid, status);
         return layout;
+    }
+
+    private static VBox exportCard(String name, String description, Label status, String fileName, String[] header, Supplier<List<String[]>> rows) {
+        Button btn = Ui.button("Save as CSV", "ghost-button");
+        btn.setGraphic(Icons.of("Export Reports"));
+        VBox card = Ui.card(8);
+        card.getChildren().addAll(Ui.sectionTitle(name), Ui.subtitle(description), btn);
+        VBox.setMargin(btn, new Insets(8, 0, 0, 0));
+        card.getStyleClass().add("stat-tile");
+        btn.setOnAction(e -> {
+            FileChooser chooser = new FileChooser();
+            chooser.setTitle("Save Report");
+            chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("CSV Files", "*.csv"));
+            chooser.setInitialFileName(fileName);
+            File file = chooser.showSaveDialog(btn.getScene().getWindow());
+            if (file == null) return;
+            try {
+                List<String[]> data = rows.get();
+                Csv.write(file, header, data);
+                Ui.success(status, "Success: " + data.size() + " rows exported to " + file.getName());
+            } catch (Exception ex) {
+                Ui.error(status, "Error: Could not write file (" + ex.getMessage() + "). Is it open in Excel?");
+            }
+        });
+        return card;
     }
 }

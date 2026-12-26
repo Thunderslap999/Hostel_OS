@@ -1,28 +1,29 @@
 package com.mahedi;
 
-import javafx.geometry.Insets;
+import java.util.List;
+import javafx.collections.ObservableList;
+import javafx.geometry.Pos;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
 
 public class StudentCheckoutView {
     public static VBox getView() {
-        VBox layout = new VBox(20);
-        layout.setPadding(new Insets(30));
-        layout.setStyle("-fx-background-color: transparent;");
+        VBox layout = Ui.page();
 
-        Label title = new Label("Student Checkout & Removal");
-        title.setStyle("-fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: -fx-font-color;");
+        VBox title = Ui.header("Checkout", "Archives the stay below, frees the bed and removes the student from the active list.");
 
-        VBox card = new VBox(15);
-        card.setPadding(new Insets(30));
-        card.setStyle("-fx-background-color: -fx-secondary-bg; -fx-border-color: -fx-border-color-custom; -fx-border-radius: 8px; -fx-background-radius: 8px;");
-        card.setMaxWidth(500);
+        VBox card = Ui.card(8);
 
-        Label info = new Label("Removing a student will permanently archive their allocation history and instantly open up a seat in their room.");
-        info.setStyle("-fx-text-fill: -fx-muted-color; -fx-wrap-text: true;");
-
-        TextField idInput = new TextField(); 
-        idInput.setPromptText("Enter Student ID to Remove (e.g. 251-15-1000)");
+        TextField idInput = new TextField();
+        idInput.setPromptText("251-15-1000");
+        Label who = Ui.subtitle(" ");
+        idInput.textProperty().addListener((o, a, b) -> {
+            String id = b.trim();
+            if (!Validator.isValidStudentId(id)) { who.setText(" "); return; }
+            Student s = Database.findStudent(id);
+            String room = s == null ? null : Database.findRoomOf(id);
+            who.setText(s == null ? "No student with this ID." : room == null ? s.getName() + " has no room (delete them in Manage Students)." : s.getName() + " · Room " + room);
+        });
 
         ComboBox<String> reasonCombo = new ComboBox<>();
         reasonCombo.getItems().addAll(
@@ -33,39 +34,51 @@ public class StudentCheckoutView {
             "Medical Leave",
             "Other"
         );
-        reasonCombo.setPromptText("Select Reason for Removal");
-        reasonCombo.setPrefWidth(Double.MAX_VALUE);
+        reasonCombo.setPromptText("Select a reason");
 
-        Button btnRemove = new Button("Confirm Removal");
-        btnRemove.setStyle("-fx-background-color: #ef4444; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 10px; -fx-cursor: hand; -fx-background-radius: 6px;");
-        btnRemove.setPrefWidth(Double.MAX_VALUE);
+        Button btnRemove = Ui.button("Confirm Removal", "danger-button");
 
-        Label status = new Label();
-        status.setStyle("-fx-font-weight: bold;");
+        Label status = Ui.statusLabel();
+
+        // --- HISTORY ARCHIVE ---
+        ObservableList<HistoryRecord> history = Database.getHistoricalRecords();
+        TableView<HistoryRecord> table = new TableView<>(history);
+        table.setPlaceholder(new Label("Nobody has checked out yet."));
+        VBox.setVgrow(table, Priority.ALWAYS);
+        Ui.fitColumns(table);
+        table.getColumns().addAll(List.of(
+            Ui.<HistoryRecord, String>column("Student", "studentName", 140),
+            Ui.<HistoryRecord, String>column("Student ID", "studentId", 130),
+            Ui.<HistoryRecord, String>column("Hall", "hallName", 200),
+            Ui.<HistoryRecord, String>column("Room", "roomNumber", 90),
+            Ui.<HistoryRecord, String>column("Moved In", "moveInDate", 115),
+            Ui.<HistoryRecord, String>column("Moved Out", "moveOutDate", 125),
+            Ui.<HistoryRecord, String>column("Reason", "reason", 160)));
+
+        Label historyTitle = Ui.sectionTitle("Checkout History (" + history.size() + ")");
 
         btnRemove.setOnAction(e -> {
             String studentId = idInput.getText().trim();
             String reason = reasonCombo.getValue();
-            
+
             if (studentId.isEmpty() || reason == null) {
-                status.setText("Error: Provide Student ID and select a reason.");
-                status.setStyle("-fx-text-fill: #ef4444;");
+                Ui.error(status, "Error: Provide Student ID and select a reason.");
                 return;
             }
-            
-            String result = Database.checkoutStudent(studentId, reason);
-            status.setText(result);
-            if (result.startsWith("Success")) {
-                status.setStyle("-fx-text-fill: #22c55e;");
+            if (!Ui.confirm(card, "Check out " + studentId + "?", who.getText() + "\nReason: " + reason + "\n\nThis cannot be undone.")) return;
+
+            if (Ui.showResult(status, Database.checkoutStudent(studentId, reason))) {
                 idInput.clear();
                 reasonCombo.setValue(null);
-            } else {
-                status.setStyle("-fx-text-fill: #ef4444;");
+                history.setAll(Database.getHistoricalRecords());
+                historyTitle.setText("Checkout History (" + history.size() + ")");
             }
         });
 
-        card.getChildren().addAll(info, new Label("Student ID"), idInput, new Label("Reason"), reasonCombo, btnRemove, status);
-        layout.getChildren().addAll(title, card);
+        HBox row = new HBox(16, Ui.field("Student ID", idInput), Ui.field("Reason", reasonCombo), btnRemove);
+        row.setAlignment(Pos.BOTTOM_LEFT);
+        card.getChildren().addAll(row, who, status);
+        layout.getChildren().addAll(title, card, historyTitle, table);
         return layout;
     }
 }

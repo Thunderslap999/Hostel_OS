@@ -1,16 +1,32 @@
 package com.mahedi;
 
-// INHERITANCE: Admin inherits properties from the abstract User class
+// INHERITANCE: Admin inherits the username and contract from the abstract User class
 public class Admin extends User {
-    
-    public Admin(String username, String password) {
-        super(username, password);
+
+    // ENCAPSULATION: fields are private, the password is never stored in plain text
+    private final String fullName;
+    private final String phone;
+    private final String passwordHash;
+
+    public Admin(String username, String fullName, String phone, String passwordHash) {
+        super(username);
+        this.fullName = fullName;
+        this.phone = phone;
+        this.passwordHash = passwordHash;
     }
 
-    // POLYMORPHISM: Implementing the abstract method specifically for the Admin
+    public String getFullName() { return fullName; }
+    public String getPhone() { return phone; }
+
+    // Package-private: only the Database layer needs to know whether the hash must be upgraded
+    String getPasswordHash() { return passwordHash; }
+
+    // POLYMORPHISM: Admin's own implementation of the abstract authenticate() method
     @Override
     public boolean authenticate(String inputUser, String inputPass) {
-        // Checking if the typed credentials match the exact admin credentials
-        return this.username.equals(inputUser) && this.password.equals(inputPass);
+        return username.equals(inputUser) && PasswordHasher.verify(inputPass, passwordHash);
     }
+
+    @Override
+    public String getRole() { return "System Admin"; }
 }
