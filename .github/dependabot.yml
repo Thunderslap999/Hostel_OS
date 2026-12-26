@@ -1,0 +1,14 @@
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /hostelallocation
+    schedule: { interval: monthly }
+    groups:
+      maven: { patterns: ["*"] }
+    ignore:
+      # New major versions can need a newer Java than 21
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }

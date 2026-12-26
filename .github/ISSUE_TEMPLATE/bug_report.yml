@@ -1,0 +1,22 @@
+name: Bug report
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: What happened?
+      description: Include what you expected instead. Do not paste real student data.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. Open Manage Rooms\n2. ..."
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Version, operating system and Java version
+      placeholder: "1.1.0, Windows 11, Java 21"
+    validations:
+      required: true

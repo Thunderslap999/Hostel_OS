@@ -1,8 +1,46 @@
+<div align="center">
+
 # DIU Hostel OS
 
-A desktop application for the Central Office of Daffodil International University's Scholar Garden hostels. It registers students, manages halls and rooms, allocates beds automatically under the university's housing rules, handles room swaps and checkouts, and exports reports.
+**Hostel allocation and management for Daffodil International University**
+
+[![Build](https://github.com/Thunderslap999/Hostel_OS/actions/workflows/build.yml/badge.svg)](https://github.com/Thunderslap999/Hostel_OS/actions/workflows/build.yml)
+[![Release](https://img.shields.io/github/v/release/Thunderslap999/Hostel_OS)](https://github.com/Thunderslap999/Hostel_OS/releases/latest)
+[![Java 21](https://img.shields.io/badge/Java-21-orange)](https://adoptium.net/)
+[![JavaFX 21](https://img.shields.io/badge/JavaFX-21-blue)](https://openjfx.io/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green)](LICENSE)
+
+[Download](https://github.com/Thunderslap999/Hostel_OS/releases/latest) · [Features](#features) · [Run it](#running-it) · [OOP concepts](#oop-concepts-in-this-project) · [Changelog](CHANGELOG.md)
+
+![Dashboard](docs/screenshots/dashboard.png)
+
+</div>
+
+A desktop application for the Central Office of the Scholar Garden hostels. It registers students, manages halls and rooms, allocates beds automatically under the housing rules, handles room swaps and checkouts, and exports reports.
 
 Built with **Java 21, JavaFX 21 and SQLite** for the OOP Lab course (5th semester).
+
+## Screenshots
+
+| Smart Allocation | Rooms |
+|---|---|
+| ![Smart Allocation](docs/screenshots/smart-allocation.png) | ![Rooms](docs/screenshots/rooms.png) |
+| **Students** | **Light theme** |
+| ![Students](docs/screenshots/students.png) | ![Dashboard in the light theme](docs/screenshots/dashboard-light.png) |
+
+<details>
+<summary>More screens</summary>
+
+| | |
+|---|---|
+| ![Login](docs/screenshots/login.png) | ![Allocations](docs/screenshots/allocations.png) |
+| ![Room Swap](docs/screenshots/room-swap.png) | ![Checkout](docs/screenshots/checkout.png) |
+| ![Notice Board](docs/screenshots/notices.png) | ![Export](docs/screenshots/export.png) |
+| ![Themes](docs/screenshots/themes.png) | |
+
+</details>
+
+All names and IDs in the screenshots are generated demo data.
 
 ---
 
@@ -67,13 +105,16 @@ ToastStack (success messages), CheckMark (tick that draws itself), ThemeCarousel
 
 ## Running it
 
-**Requirements:** JDK 21 or newer and Maven.
+**Windows:** install [Java 21 or newer](https://adoptium.net/), download the jar from the [latest release](https://github.com/Thunderslap999/Hostel_OS/releases/latest) and double-click it.
+
+**From source** (JDK 21 or newer; the included wrapper downloads Maven):
 
 ```bash
-cd hostelallocation
-mvn javafx:run          # start the app
-mvn test                # run the tests
-mvn package             # build target/DIU-Hostel-OS.jar
+git clone https://github.com/Thunderslap999/Hostel_OS.git
+cd Hostel_OS/hostelallocation
+./mvnw javafx:run       # start the app (Windows: .\mvnw javafx:run)
+./mvnw test             # run the tests
+./mvnw package          # build target/DIU-Hostel-OS.jar
 java -jar target/DIU-Hostel-OS.jar
 ```
 
@@ -104,12 +145,36 @@ To use a different database file: `java -Dhostel.db=path/to/file.db -jar target/
 
 ## Tests
 
-`mvn test` runs 42 JUnit 5 tests:
+`./mvnw test` runs 42 JUnit 5 tests:
 
 - `AllocationEngineTest`: gender separation, capacity, semester balance, senior priority, best fit, maintenance, failure reasons, a custom pluggable rule for allocation and for swaps
 - `DatabaseTest`: runs against a temporary SQLite file and covers demo seeding, hashing and migration, password change, checkout (a checked-out student is never re-allocated, and one that fails half way is rolled back), the swap rules, delete guards, maintenance, occupancy, trends, backup, startup on an existing or damaged file, and which file is opened
 - `PasswordHasherTest`, `ValidatorTest`: hashing, input rules, CSV escaping
 
+GitHub Actions runs them on Windows and Linux for every push and pull request.
+
 ---
 
-*Md Mahedi Hassan, 251-15-577, Daffodil International University*
+## Project structure
+
+```
+Hostel_OS/
+├── hostelallocation/        the Maven project
+│   ├── src/main/java/       application code
+│   ├── src/main/resources/  stylesheet and photos
+│   └── src/test/java/       unit tests
+├── docs/screenshots/
+└── .github/                 build, release and issue templates
+```
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). To report a security problem, see [SECURITY.md](SECURITY.md).
+
+## License
+
+The source code is under the [MIT License](LICENSE). The hall photos are not covered by it and belong to their owners. This is a student project, not an official product of Daffodil International University.
+
+## Author
+
+**Md Mahedi Hassan**, 251-15-577, Daffodil International University · [@Thunderslap999](https://github.com/Thunderslap999)

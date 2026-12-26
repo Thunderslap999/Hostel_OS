@@ -1,29 +1,30 @@
-# Compiled class file
-.class
-
-# Log file
-.log
-
-# BlueJ files
-.ctxt
-
-# Mobile Tools for Java (J2ME)
-.mtj.tmp/
-
-# Package Files #
+# Build output
+target/
+*.class
 *.jar
-*.war
-*.ear
 *.zip
-*.tar.gz
-*.rar
 
-# virtual machine crash logs, see http://www.java.com/en/download/help/error_crash.log
+# Local data: never commit student records
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.csv
+
+# Logs and JVM crash files
+*.log
 hs_err_pid*
 replay_pid*
 
-# Maven Build Folder
-target/
+# Editors and operating systems
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+.DS_Store
+Thumbs.db
 
-# SQLite Database
-hostel.db
+# Local tool files
+.github/modernize/

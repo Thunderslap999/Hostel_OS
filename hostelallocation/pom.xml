@@ -6,8 +6,16 @@
 
     <groupId>com.mahedi</groupId>
     <artifactId>hostelallocation</artifactId>
-    <version>1.1</version>
+    <version>1.1.0</version>
     <name>DIU Hostel OS</name>
+    <description>Hostel allocation and management for Daffodil International University</description>
+    <url>https://github.com/Thunderslap999/Hostel_OS</url>
+    <licenses>
+        <license>
+            <name>MIT License</name>
+            <url>https://opensource.org/license/mit</url>
+        </license>
+    </licenses>
 
     <properties>
         <maven.compiler.release>21</maven.compiler.release>
